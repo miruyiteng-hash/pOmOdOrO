@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pomodoro" />
+  <title>Pomodoro</title>
+  <style>
+    :root {
+      --bg: #f7f6f2;
+      --surface: #efede7;
+      --text: #1f1f1d;
+      --text-muted: #787670;
+      --text-faint: #b3b0a8;
+      --border: #e2dfd7;
+      --accent-work: #1f1f1d;
+      --accent-break: #5b6e5d;
+      --accent-long: #4d6273;
+      --btn-bg: #1f1f1d;
+      --btn-text: #f7f6f2;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #181817;
+        --surface: #222220;
+        --text: #eceae4;
+        --text-muted: #8e8c84;
+        --text-faint: #52504a;
+        --border: #2c2c29;
+        --accent-work: #eceae4;
+        --accent-break: #8da890;
+        --accent-long: #849eb3;
+        --btn-bg: #eceae4;
+        --btn-text: #181817;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .sound-toggle {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: opacity 0.15s;
+    }
+
+    .sound-toggle:active {
+      opacity: 0.5;
+    }
+
+    /* Center Timer */
+    .center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .phase-label {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      color: var(--accent-work);
+      transition: color 0.3s ease;
+    }
+
+    .phase-label.break {
+      color: var(--accent-break);
+    }
+
+    .phase-label.long-break {
+      color: var(--accent-long);
+    }
+
+    .timer-display {
+      font-size: clamp(72px, 21vw, 96px);
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 28px;
+    }
+
+    /* 8-step Minimal Dots */
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 44px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--border);
+      transition: all 0.25s ease;
+    }
+
+    .dot.break-dot {
+      width: 4px;
+      height: 4px;
+    }
+
+    .dot.long-dot {
+      width: 10px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    .dot.done {
+      background-color: var(--text-muted);
+    }
+
+    .dot.active {
+      background-color: var(--text);
+      transform: scale(1.3);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .btn-sub {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 12px 14px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: color 0.15s, opacity 0.15s;
+    }
+
+    .btn-sub:active {
+      opacity: 0.4;
+    }
+
+    .btn-main {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 999px;
+      width: 128px;
+      height: 48px;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-main:active {
+      transform: scale(0.96);
+      opacity: 0.85;
+    }
+
+    /* Footer */
+    .footer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .study-summary-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.15s;
+    }
+
+    .study-summary-btn:active {
+      background-color: var(--surface);
+    }
+
+    .study-summary-btn span.muted {
+      color: var(--text-muted);
+    }
+
+    .test-mode-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-faint);
+      cursor: pointer;
+    }
+
+    .test-mode-row input {
+      accent-color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    /* Modal (Study Log) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.25);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background-color: var(--bg);
+      width: 100%;
+      max-width: 480px;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 24px 24px max(28px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      animation: slideUp 0.22s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background-color: var(--surface);
+      padding: 14px 12px;
+      border-radius: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 17px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-title {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 110px;
+      gap: 10px;
+      padding-top: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .bar-minutes {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+      height: 12px;
+    }
+
+    .bar-fill {
+      width: 100%;
+      max-width: 24px;
+      background-color: var(--text);
+      border-radius: 3px 3px 0 0;
+      min-height: 2px;
+      transition: height 0.3s ease;
+    }
+
+    .bar-fill.empty {
+      background-color: var(--border);
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 24px;
+    }
+
+    .bar-day {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .bar-day.today {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .reset-all-btn {
+      background: none;
+      border: none;
+      color: var(--text-faint);
+      font-size: 11px;
+      cursor: pointer;
+      display: block;
+      margin: 0 auto;
+      padding: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div id="cycleText">Cycle 1 · 1 / 4</div>
+      <button class="sound-toggle" id="soundToggle" type="button">Sound: ON</button>
+    </header>
+
+    <main class="center">
+      <div class="phase-label" id="phaseLabel">Focus</div>
+      <div class="timer-display" id="timerDisplay">25:00</div>
+      <div class="dots" id="dotsContainer"></div>
+
+      <div class="controls">
+        <button class="btn-sub" id="resetStepBtn" type="button">戻す</button>
+        <button class="btn-main" id="startPauseBtn" type="button">開始</button>
+        <button class="btn-sub" id="skipBtn" type="button">次へ</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <button class="study-summary-btn" id="openLogBtn" type="button">
+        <span class="muted">今日の学習</span>
+        <span id="todayStudyText">0m</span>
+      </button>
+
+      <label class="test-mode-row">
+        <input type="checkbox" id="testModeToggle" />
+        <span>テストモード（10秒 / 3秒 / 5秒）</span>
+      </label>
+    </footer>
+  </div>
+
+  <!-- Study Log Modal -->
+  <div class="modal-backdrop" id="logModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">学習記録</div>
+        <button class="modal-close" id="closeLogBtn" type="button">閉じる</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">今日</div>
+          <div class="stat-value" id="statTodayTime">0m</div>
+          <div class="stat-sub" id="statTodayPomo">0 完了</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">直近7日間</div>
+          <div class="stat-value" id="statWeekTime">0m</div>
+          <div class="stat-sub" id="statWeekPomo">0 完了</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">累計</div>
+          <div class="stat-value" id="statTotalTime">0m</div>
+          <div class="stat-sub" id="statTotalPomo">0 完了</div>
+        </div>
+      </div>
+
+      <div class="chart-title">直近7日間の推移</div>
+      <div class="bar-chart" id="barChart"></div>
+      <div class="bar-labels" id="barLabels"></div>
+
+      <button class="reset-all-btn" id="resetCycleBtn" type="button">サイクル数を1に戻す</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 8-step sequence: 25, 5, 25, 5, 25, 5, 25, 20
+      const SEQUENCE = [
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 1 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 1 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 2 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 2 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 3 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 3 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 4 },
+        { type: 'long',  label: 'Long Break',  minutes: 20, testSec: 5,  workIndex: 4 }
+      ];
+
+      const STATE_KEY = 'pomodoro_minimal_state_v1';
+      const LOG_KEY = 'pomodoro_study_logs_v1';
+
+      // DOM elements
+      const cycleText = document.getElementById('cycleText');
+      const soundToggle = document.getElementById('soundToggle');
+      const phaseLabel = document.getElementById('phaseLabel');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const dotsContainer = document.getElementById('dotsContainer');
+      const resetStepBtn = document.getElementById('resetStepBtn');
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const skipBtn = document.getElementById('skipBtn');
+      const todayStudyText = document.getElementById('todayStudyText');
+      const testModeToggle = document.getElementById('testModeToggle');
+
+      const openLogBtn = document.getElementById('openLogBtn');
+      const logModal = document.getElementById('logModal');
+      const closeLogBtn = document.getElementById('closeLogBtn');
+      const statTodayTime = document.getElementById('statTodayTime');
+      const statTodayPomo = document.getElementById('statTodayPomo');
+      const statWeekTime = document.getElementById('statWeekTime');
+      const statWeekPomo = document.getElementById('statWeekPomo');
+      const statTotalTime = document.getElementById('statTotalTime');
+      const statTotalPomo = document.getElementById('statTotalPomo');
+      const barChart = document.getElementById('barChart');
+      const barLabels = document.getElementById('barLabels');
+      const resetCycleBtn = document.getElementById('resetCycleBtn');
+
+      // State
+      let state = {
+        stepIndex: 0,
+        cycleCount: 1,
+        isRunning: false,
+        remainingMs: 25 * 60 * 1000,
+        endTime: null,
+        lastTickTime: null,
+        soundOn: true,
+        testMode: false
+      };
+
+      // Study Logs: { "YYYY-MM-DD": { seconds: number, pomodoros: number } }
+      let studyLogs = {};
+      let audioCtx = null;
+      let tickInterval = null;
+
+      function getTodayKey(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getStepDurationMs(stepIndex, isTest) {
+        const step = SEQUENCE[stepIndex];
+        return (isTest ? step.testSec : step.minutes * 60) * 1000;
+      }
+
+      function loadAll() {
+        try {
+          const savedLogs = localStorage.getItem(LOG_KEY);
+          if (savedLogs) studyLogs = JSON.parse(savedLogs);
+
+          const savedState = localStorage.getItem(STATE_KEY);
+          if (savedState) {
+            const parsed = JSON.parse(savedState);
+            state = { ...state, ...parsed };
+
+            if (state.isRunning && state.endTime) {
+              const now = Date.now();
+              // Credit elapsed work time while closed/backgrounded
+              if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+                const effectiveEnd = Math.min(now, state.endTime);
+                const elapsedSec = Math.max(0, (effectiveEnd - state.lastTickTime) / 1000);
+                addStudySeconds(elapsedSec);
+              }
+
+              if (now >= state.endTime) {
+                // Advance through any completed phases while away
+                catchUpPhases(now);
+              } else {
+                state.remainingMs = state.endTime - now;
+                state.lastTickTime = now;
+              }
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STATE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function saveLogs() {
+        try {
+          localStorage.setItem(LOG_KEY, JSON.stringify(studyLogs));
+        } catch (e) {}
+      }
+
+      function addStudySeconds(sec) {
+        if (state.testMode || sec <= 0) return;
+        const key = getTodayKey();
+        if (!studyLogs[key]) {
+          studyLogs[key] = { seconds: 0, pomodoros: 0 };
+        }
+        studyLogs[key].seconds += sec;
+        saveLogs();
+      }
+
+      function incrementPomodoroCount() {
+        if (state.testMode) return;
+        const key = getTodayKey();
+        if (!studyLogs[key]) {
+          studyLogs[key] = { seconds: 0, pomodoros: 0 };
+        }
+        studyLogs[key].pomodoros += 1;
+        saveLogs();
+      }
+
+      function catchUpPhases(now) {
+        let cursorTime = state.endTime;
+        if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
+          incrementPomodoroCount();
+        }
+
+        while (true) {
+          state.stepIndex += 1;
+          if (state.stepIndex >= SEQUENCE.length) {
+            state.stepIndex = 0;
+            state.cycleCount += 1;
+          }
+          const dur = getStepDurationMs(state.stepIndex, state.testMode);
+          const nextEnd = cursorTime + dur;
+
+          if (now < nextEnd) {
+            if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
+              addStudySeconds((now - cursorTime) / 1000);
+            }
+            state.endTime = nextEnd;
+            state.remainingMs = nextEnd - now;
+            state.lastTickTime = now;
+            break;
+          } else {
+            if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
+              addStudySeconds(dur / 1000);
+              incrementPomodoroCount();
+            }
+            cursorTime = nextEnd;
+          }
+        }
+      }
+
+      // Acoustic wooden marimba / desk bell chime
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playAcousticChime(nextType) {
+        if (!state.soundOn) return;
+        initAudio();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        // Notes: Focus start (C5 -> G5), Short break (E5 -> C5), Long break (G5 -> E5 -> C5)
+        const patterns = {
+          work:  [523.25, 783.99],
+          short: [659.25, 523.25],
+          long:  [783.99, 659.25, 523.25]
+        };
+        const notes = patterns[nextType] || [523.25];
+
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.22;
+
+          // Warm fundamental + soft octave overtone
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, start);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, start);
+
+          const overtoneGain = audioCtx.createGain();
+          overtoneGain.gain.setValueAtTime(0.14, start);
+          overtoneGain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1600, start);
+          filter.frequency.exponentialRampToValueAtTime(420, start + 0.9);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.24, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 1.1);
+
+          osc1.connect(filter);
+          osc2.connect(overtoneGain);
+          overtoneGain.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc1.start(start);
+          osc2.start(start);
+          osc1.stop(start + 1.15);
+          osc2.stop(start + 1.15);
+        });
+      }
+
+      function formatTimer(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function formatDurationShort(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60);
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m`;
+      }
+
+      function renderDots() {
+        dotsContainer.innerHTML = '';
+        SEQUENCE.forEach((step, idx) => {
+          const dot = document.createElement('div');
+          dot.className = 'dot';
+          if (step.type === 'short') dot.classList.add('break-dot');
+          if (step.type === 'long') dot.classList.add('long-dot');
+          if (idx < state.stepIndex) dot.classList.add('done');
+          if (idx === state.stepIndex) dot.classList.add('active');
+          dotsContainer.appendChild(dot);
+        });
+      }
+
+      function render() {
+        const currentStep = SEQUENCE[state.stepIndex];
+        cycleText.textContent = `Cycle ${state.cycleCount} · ${currentStep.workIndex} / 4`;
+        soundToggle.textContent = state.soundOn ? 'Sound: ON' : 'Sound: OFF';
+
+        phaseLabel.textContent = currentStep.label;
+        phaseLabel.className = 'phase-label';
+        if (currentStep.type === 'short') phaseLabel.classList.add('break');
+        if (currentStep.type === 'long') phaseLabel.classList.add('long-break');
+
+        const formattedTime = formatTimer(state.remainingMs);
+        timerDisplay.textContent = formattedTime;
+        document.title = `${formattedTime} · ${currentStep.label}`;
+
+        startPauseBtn.textContent = state.isRunning ? '一時停止' : '開始';
+        testModeToggle.checked = state.testMode;
+
+        const todayData = studyLogs[getTodayKey()] || { seconds: 0, pomodoros: 0 };
+        todayStudyText.textContent = formatDurationShort(todayData.seconds);
+
+        renderDots();
+      }
+
+      function advanceToNextStep(autoContinue) {
+        const finishedStep = SEQUENCE[state.stepIndex];
+        if (finishedStep.type === 'work') {
+          incrementPomodoroCount();
+        }
+
+        state.stepIndex += 1;
+        if (state.stepIndex >= SEQUENCE.length) {
+          state.stepIndex = 0;
+          state.cycleCount += 1;
+        }
+
+        const nextStep = SEQUENCE[state.stepIndex];
+        const nextDuration = getStepDurationMs(state.stepIndex, state.testMode);
+        state.remainingMs = nextDuration;
+
+        if (autoContinue) {
+          const now = Date.now();
+          state.endTime = now + nextDuration;
+          state.lastTickTime = now;
+          state.isRunning = true;
+        } else {
+          state.endTime = null;
+          state.lastTickTime = null;
+          state.isRunning = false;
+        }
+
+        playAcousticChime(nextStep.type);
+        saveState();
+        render();
+      }
+
+      function tick() {
+        if (!state.isRunning) return;
+        const now = Date.now();
+
+        if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+          const deltaSec = (now - state.lastTickTime) / 1000;
+          addStudySeconds(deltaSec);
+        }
+        state.lastTickTime = now;
+
+        const diff = state.endTime - now;
+        if (diff <= 0) {
+          advanceToNextStep(true);
+        } else {
+          state.remainingMs = diff;
+          render();
+        }
+      }
+
+      function startLoop() {
+        if (tickInterval) clearInterval(tickInterval);
+        tickInterval = setInterval(tick, 250);
+      }
+
+      // Event Listeners
+      startPauseBtn.addEventListener('click', () => {
+        initAudio();
+        const now = Date.now();
+        if (state.isRunning) {
+          // Pause
+          if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+            addStudySeconds((now - state.lastTickTime) / 1000);
+          }
+          state.remainingMs = Math.max(0, state.endTime - now);
+          state.isRunning = false;
+          state.endTime = null;
+          state.lastTickTime = null;
+        } else {
+          // Start / Resume
+          state.isRunning = true;
+          state.endTime = now + state.remainingMs;
+          state.lastTickTime = now;
+        }
+        saveState();
+        render();
+      });
+
+      resetStepBtn.addEventListener('click', () => {
+        state.isRunning = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveState();
+        render();
+      });
+
+      skipBtn.addEventListener('click', () => {
+        initAudio();
+        const wasRunning = state.isRunning;
+        state.stepIndex += 1;
+        if (state.stepIndex >= SEQUENCE.length) {
+          state.stepIndex = 0;
+          state.cycleCount += 1;
+        }
+        const dur = getStepDurationMs(state.stepIndex, state.testMode);
+        state.remainingMs = dur;
+        if (wasRunning) {
+          const now = Date.now();
+          state.endTime = now + dur;
+          state.lastTickTime = now;
+        } else {
+          state.endTime = null;
+          state.lastTickTime = null;
+        }
+        saveState();
+        render();
+      });
+
+      soundToggle.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        if (state.soundOn) {
+          initAudio();
+          playAcousticChime('work');
+        }
+        saveState();
+        render();
+      });
+
+      testModeToggle.addEventListener('change', (e) => {
+        state.testMode = e.target.checked;
+        state.isRunning = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveState();
+        render();
+      });
+
+      // Study Log Modal Rendering
+      function renderLogModal() {
+        const todayKey = getTodayKey();
+        const todayEntry = studyLogs[todayKey] || { seconds: 0, pomodoros: 0 };
+
+        statTodayTime.textContent = formatDurationShort(todayEntry.seconds);
+        statTodayPomo.textContent = `${todayEntry.pomodoros} 完了`;
+
+        // Last 7 days
+        const days = [];
+        let weekSec = 0;
+        let weekPomo = 0;
+        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = getTodayKey(d);
+          const entry = studyLogs[key] || { seconds: 0, pomodoros: 0 };
+          weekSec += entry.seconds;
+          weekPomo += entry.pomodoros;
+          days.push({
+            key,
+            label: i === 0 ? '今日' : dayNames[d.getDay()],
+            isToday: i === 0,
+            minutes: Math.floor(entry.seconds / 60)
+          });
+        }
+
+        statWeekTime.textContent = formatDurationShort(weekSec);
+        statWeekPomo.textContent = `${weekPomo} 完了`;
+
+        // All time
+        let totalSec = 0;
+        let totalPomo = 0;
+        Object.values(studyLogs).forEach((v) => {
+          totalSec += v.seconds || 0;
+          totalPomo += v.pomodoros || 0;
+        });
+        statTotalTime.textContent = formatDurationShort(totalSec);
+        statTotalPomo.textContent = `${totalPomo} 完了`;
+
+        // Bar Chart
+        const maxMin = Math.max(60, ...days.map((d) => d.minutes));
+        barChart.innerHTML = '';
+        barLabels.innerHTML = '';
+
+        days.forEach((d) => {
+          const col = document.createElement('div');
+          col.className = 'bar-col';
+
+          const minLabel = document.createElement('div');
+          minLabel.className = 'bar-minutes';
+          minLabel.textContent = d.minutes > 0 ? `${d.minutes}m` : '';
+
+          const fill = document.createElement('div');
+          fill.className = 'bar-fill';
+          if (d.minutes === 0) {
+            fill.classList.add('empty');
+            fill.style.height = '3px';
+          } else {
+            const pct = Math.max(6, Math.round((d.minutes / maxMin) * 84));
+            fill.style.height = `${pct}px`;
+          }
+
+          col.appendChild(minLabel);
+          col.appendChild(fill);
+          barChart.appendChild(col);
+
+          const dayLabel = document.createElement('div');
+          dayLabel.className = 'bar-day' + (d.isToday ? ' today' : '');
+          dayLabel.textContent = d.label;
+          barLabels.appendChild(dayLabel);
+        });
+      }
+
+      openLogBtn.addEventListener('click', () => {
+        renderLogModal();
+        logModal.classList.add('open');
+      });
+
+      closeLogBtn.addEventListener('click', () => {
+        logModal.classList.remove('open');
+      });
+
+      logModal.addEventListener('click', (e) => {
+        if (e.target === logModal) logModal.classList.remove('open');
+      });
+
+      resetCycleBtn.addEventListener('click', () => {
+        state.cycleCount = 1;
+        saveState();
+        render();
+        logModal.classList.remove('open');
+      });
+
+      // Sync when returning from background/sleep on mobile
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.isRunning) {
+          tick();
+        }
+      });
+
+      // Boot
+      loadAll();
+      render();
+      startLoop();
+    })();
+  </script>
+</body>
+</html>

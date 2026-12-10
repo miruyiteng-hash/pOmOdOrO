@@ -1,35 +1,1789 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>index.html 改善ツール</title>
-<style>:root{color-scheme:light dark}body{font-family:sans-serif;max-width:640px;margin:0 auto;padding:16px}textarea{width:100%;height:30vh;box-sizing:border-box}button{padding:10px 16px;margin:8px 0}</style>
-</head><body>
-<p>1. 今の index.html の中身を全部貼り付ける</p><textarea id="in"></textarea>
-<button id="run">改善版を作る</button> <span id="msg"></span>
-<p>2. 下の結果をコピーする</p><textarea id="out" readonly></textarea>
-<button id="copy">結果をコピー</button>
-<script>
-const OPS = [["sub", "const (?:firebaseConfig|FIREBASE_CONFIG) = \\{", "const FIREBASE_CONFIG = {"], ["sub", "const LOG_KEY = 'pomodoro_study_logs_v1';", "const LOG_KEY = 'pomodoro_study_logs_v1';\n      const DEVICE_KEY = 'pomodoro_device_id_v1';\n\n      // 端末ごとの記録を分けるためのID\n      const DEVICE_ID = (() => {\n        const fresh = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);\n        try {\n          const saved = localStorage.getItem(DEVICE_KEY);\n          if (saved) return saved;\n          localStorage.setItem(DEVICE_KEY, fresh);\n        } catch (e) {}\n        return fresh;\n      })();"], ["rng", "      function mergeLogs(", "      function loadLocalAll()", "      // 旧形式の記録は 'legacy' という1端末分として扱う\n      function getDevices(entry) {\n        if (!entry) return {};\n        return entry.devices || { legacy: { seconds: entry.seconds || 0, pomodoros: entry.pomodoros || 0 } };\n      }\n\n      function buildEntry(devices) {\n        const list = Object.values(devices);\n        return {\n          seconds: list.reduce((sum, d) => sum + (d.seconds || 0), 0),\n          pomodoros: list.reduce((sum, d) => sum + (d.pomodoros || 0), 0),\n          devices\n        };\n      }\n\n      // 同じ端末の値は大きい方を採用し、別の端末の値は合算する\n      function mergeLogs(baseLogs, incomingLogs) {\n        const merged = { ...baseLogs };\n        Object.entries(incomingLogs || {}).forEach(([dateKey, entry]) => {\n          const devices = { ...getDevices(merged[dateKey]) };\n          Object.entries(getDevices(entry)).forEach(([id, value]) => {\n            const prev = devices[id] || {};\n            devices[id] = {\n              seconds: Math.max(prev.seconds || 0, value.seconds || 0),\n              pomodoros: Math.max(prev.pomodoros || 0, value.pomodoros || 0)\n            };\n          });\n          merged[dateKey] = buildEntry(devices);\n        });\n        return merged;\n      }\n\n      function addToLog(seconds, pomodoros) {\n        const key = getDateKey();\n        const devices = { ...getDevices(studyLogs[key]) };\n        const prev = devices[DEVICE_ID] || { seconds: 0, pomodoros: 0 };\n        devices[DEVICE_ID] = { seconds: prev.seconds + seconds, pomodoros: prev.pomodoros + pomodoros };\n        studyLogs[key] = buildEntry(devices);\n        saveLocalLogs();\n      }\n\n      // 終了時刻を超えた分は記録しない\n      function recordWorkTime(now) {\n        if (SEQUENCE[state.stepIndex].type !== 'work' || !state.lastTickTime) return;\n        const until = Math.min(now, state.endTime);\n        addStudySeconds((until - state.lastTickTime) / 1000, false);\n      }\n\n"], ["rng", "      function addStudySeconds(", "      // Acoustic wooden", "      function addStudySeconds(sec, triggerSync = true) {\n        if (state.testMode || sec <= 0) return;\n        addToLog(sec, 0);\n        if (triggerSync) scheduleCloudSync();\n      }\n\n      function incrementPomodoroCount(triggerSync = true) {\n        if (state.testMode) return;\n        addToLog(0, 1);\n        if (triggerSync) scheduleCloudSync();\n      }\n\n"], ["sub", "if \\(!state\\.testMode && SEQUENCE\\[state\\.stepIndex\\]\\.type === 'work' && state\\.lastTickTime\\) \\{[^}]*addStudySeconds\\(elapsedSec, false\\);\\s*\\}", "recordWorkTime(now);"], ["sub", "if \\(SEQUENCE\\[state\\.stepIndex\\]\\.type === 'work' && state\\.lastTickTime\\) \\{\\s*const deltaSec[^}]*\\}", "recordWorkTime(now);"], ["sub", "if \\(SEQUENCE\\[state\\.stepIndex\\]\\.type === 'work' && state\\.lastTickTime\\) \\{\\s*addStudySeconds\\(\\(now[^}]*\\}", "recordWorkTime(now);"], ["sub", "await userDocRef\\.set\\(\\{", "await db.runTransaction(async (tx) => {\n            const snap = await tx.get(userDocRef);\n            studyLogs = mergeLogs(studyLogs, snap.exists ? snap.data().logs : {});\n            tx.set(userDocRef, {"], ["sub", "timerState: \\{", "...(state.testMode ? {} : { timerState: {"], ["sub", "soundOn: state\\.soundOn\\s*\\},", "soundOn: state.soundOn\n            } }),"], ["sub", "\\}, \\{ merge: true \\}\\);", "}, { merge: true });\n          });\n          saveLocalLogs();\n          render();"], ["sub", "if \\(data\\.timerState && !state\\.isRunning && !state\\.isAlarming\\)", "if (data.timerState && !state.testMode && !state.isRunning && !state.isAlarming)"], ["sub", "saveLocalState\\(\\);\\s*\\}\\s*\\}\\s*isApplyingRemote = false;", "              // 別端末で完了済みのステップは次へ進める(二重カウント防止)\n              if (data.timerState.isAlarming || state.remainingMs <= 0) {\n                state.stepIndex = (state.stepIndex + 1) % SEQUENCE.length;\n                if (state.stepIndex === 0) state.cycleCount += 1;\n                state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);\n              }\n              saveLocalState();\n            }\n          }\n          isApplyingRemote = false;"], ["sub", "initAudio\\(\\);\\s*playAlarmPulse\\('work'\\);", "initAudio();\n          if (state.isAlarming) startAlarmLoop();\n          else playAlarmPulse('work');"]];
-const $ = (id) => document.getElementById(id);
-$('run').onclick = () => {
-  $('out').value = '';
-  try {
-    let s = $('in').value.replace(/\r\n/g, '\n');
-    OPS.forEach(([type, a, b, c], i) => {
-      if (type === 'rng') {
-        const from = s.indexOf(a), to = s.indexOf(b);
-        if (from < 0 || to < from) throw new Error('手順' + (i + 1));
-        s = s.slice(0, from) + c + s.slice(to);
-      } else {
-        if ((s.match(new RegExp(a, 'g')) || []).length !== 1) throw new Error('手順' + (i + 1));
-        s = s.replace(new RegExp(a), () => b);
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pomodoro" />
+  <title>Pomodoro</title>
+  <style>
+    :root {
+      --bg: #f7f6f2;
+      --surface: #efede7;
+      --surface-strong: #e6e3da;
+      --text: #1f1f1d;
+      --text-muted: #787670;
+      --text-faint: #b3b0a8;
+      --border: #e2dfd7;
+      --accent-work: #1f1f1d;
+      --accent-break: #5b6e5d;
+      --accent-long: #4d6273;
+      --accent-alarm: #a84a3a;
+      --btn-bg: #1f1f1d;
+      --btn-text: #f7f6f2;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #181817;
+        --surface: #222220;
+        --surface-strong: #2c2c29;
+        --text: #eceae4;
+        --text-muted: #8e8c84;
+        --text-faint: #52504a;
+        --border: #2c2c29;
+        --accent-work: #eceae4;
+        --accent-break: #8da890;
+        --accent-long: #849eb3;
+        --accent-alarm: #d47a6a;
+        --btn-bg: #eceae4;
+        --btn-text: #181817;
       }
-    });
-    new Function(s.slice(s.lastIndexOf('<script>') + 8, s.lastIndexOf('<\/script>')));
-    $('out').value = s;
-    $('msg').textContent = '作成できました';
-  } catch (e) {
-    $('msg').textContent = '中止しました: ' + e.message;
-  }
-};
-$('copy').onclick = () => navigator.clipboard.writeText($('out').value);
-</script></body></html>
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: max(20px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 999px;
+      transition: opacity 0.15s, background-color 0.15s;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-btn.ghost {
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 6px;
+    }
+
+    .header-btn:active {
+      opacity: 0.6;
+      background-color: var(--surface);
+    }
+
+    /* Center Timer */
+    .center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .phase-label {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      color: var(--accent-work);
+      transition: color 0.3s ease;
+    }
+
+    .phase-label.break {
+      color: var(--accent-break);
+    }
+
+    .phase-label.long-break {
+      color: var(--accent-long);
+    }
+
+    .phase-label.alarming {
+      color: var(--accent-alarm);
+      animation: pulseText 1s ease-in-out infinite;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .timer-display {
+      font-size: clamp(72px, 21vw, 96px);
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 28px;
+      transition: color 0.25s ease;
+    }
+
+    .timer-display.alarming {
+      color: var(--accent-alarm);
+    }
+
+    /* 8-step Minimal Dots */
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 44px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--border);
+      transition: all 0.25s ease;
+    }
+
+    .dot.break-dot {
+      width: 4px;
+      height: 4px;
+    }
+
+    .dot.long-dot {
+      width: 10px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    .dot.done {
+      background-color: var(--text-muted);
+    }
+
+    .dot.active {
+      background-color: var(--text);
+      transform: scale(1.3);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .btn-sub {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 12px 14px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: color 0.15s, opacity 0.15s;
+    }
+
+    .btn-sub:disabled {
+      opacity: 0.25;
+      cursor: default;
+    }
+
+    .btn-sub:active:not(:disabled) {
+      opacity: 0.4;
+    }
+
+    .btn-main {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 999px;
+      min-width: 128px;
+      padding: 0 22px;
+      height: 48px;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.2s ease;
+    }
+
+    .btn-main.alarm-stop {
+      background-color: var(--accent-alarm);
+      color: #ffffff;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-main:active {
+      transform: scale(0.96);
+      opacity: 0.85;
+    }
+
+    /* Footer */
+    .footer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .study-summary-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.15s;
+    }
+
+    .study-summary-btn:active {
+      background-color: var(--surface);
+    }
+
+    .study-summary-btn span.muted {
+      color: var(--text-muted);
+    }
+
+    .sync-status {
+      font-size: 11px;
+      color: var(--text-faint);
+      letter-spacing: 0.02em;
+    }
+
+    .test-mode-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-faint);
+      cursor: pointer;
+    }
+
+    .test-mode-row input {
+      accent-color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.25);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background-color: var(--bg);
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 24px 22px max(28px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      animation: slideUp 0.22s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    /* Account Box */
+    .account-card {
+      background-color: var(--surface);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .account-info-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .account-info-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .primary-action-btn {
+      width: 100%;
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .secondary-action-btn {
+      width: 100%;
+      background-color: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Segmented Tabs (1W / 1M / 1Y) */
+    .period-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background-color: var(--surface);
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+
+    .period-tab {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .period-tab.active {
+      background-color: var(--bg);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Evaluation Box */
+    .eval-box {
+      background-color: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .eval-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .eval-rank {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .eval-streak {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eval-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background-color: var(--surface);
+      padding: 12px 10px;
+      border-radius: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Chart */
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .chart-title {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chart-max {
+      font-size: 11px;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 120px;
+      gap: 8px;
+      padding-top: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .bar-chart.dense {
+      gap: 3px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .bar-minutes {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+      height: 12px;
+      white-space: nowrap;
+    }
+
+    .bar-chart.dense .bar-minutes {
+      display: none;
+    }
+
+    .bar-fill {
+      width: 100%;
+      max-width: 24px;
+      background-color: var(--text);
+      border-radius: 3px 3px 0 0;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+
+    .bar-chart.dense .bar-fill {
+      border-radius: 2px 2px 0 0;
+    }
+
+    .bar-fill.empty {
+      background-color: var(--border);
+    }
+
+    .bar-fill.current {
+      background-color: var(--accent-long);
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      margin-bottom: 22px;
+    }
+
+    .bar-labels.dense {
+      gap: 3px;
+    }
+
+    .bar-day {
+      flex: 1;
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .bar-day.today {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Modal Footer Actions */
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .subtle-action-btn {
+      background: none;
+      border: none;
+      color: var(--text-faint);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 6px 4px;
+    }
+
+    .subtle-action-btn:hover {
+      color: var(--text-muted);
+    }
+  </style>
+
+  <!-- Firebase Compat SDK (Single-file HTML / GitHub Pages compatible) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div id="cycleText">Cycle 1 · 1 / 4</div>
+      <div class="header-right">
+        <button class="header-btn" id="accountBtn" type="button">ログイン</button>
+        <button class="header-btn ghost" id="soundToggle" type="button">Alarm: ON</button>
+      </div>
+    </header>
+
+    <main class="center">
+      <div class="phase-label" id="phaseLabel">Focus</div>
+      <div class="timer-display" id="timerDisplay">25:00</div>
+      <div class="dots" id="dotsContainer"></div>
+
+      <div class="controls">
+        <button class="btn-sub" id="resetStepBtn" type="button">戻す</button>
+        <button class="btn-main" id="startPauseBtn" type="button">開始</button>
+        <button class="btn-sub" id="skipBtn" type="button">次へ</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <button class="study-summary-btn" id="openLogBtn" type="button">
+        <span class="muted">アクティビティ</span>
+        <span id="todayStudyText">今日 0m</span>
+      </button>
+
+      <div class="sync-status" id="syncStatusText">ローカル保存モード</div>
+
+      <label class="test-mode-row">
+        <input type="checkbox" id="testModeToggle" />
+        <span>テストモード（10秒 / 3秒 / 5秒）</span>
+      </label>
+    </footer>
+  </div>
+
+  <!-- Account Modal -->
+  <div class="modal-backdrop" id="accountModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">アカウントと同期</div>
+        <button class="modal-close" id="closeAccountBtn" type="button">閉じる</button>
+      </div>
+
+      <div class="account-card" id="accountStatusCard">
+        <div class="account-info-title" id="accountUserTitle">未ログイン（端末ローカル保存）</div>
+        <div class="account-info-sub" id="accountUserDesc">
+          Googleアカウントでログインすると、学習記録とサイクル状態をクラウドに保存し、別の端末からも記録・参照できます。
+        </div>
+        <button class="primary-action-btn" id="googleLoginBtn" type="button">Googleアカウントでログイン</button>
+        <button class="secondary-action-btn" id="syncNowBtn" type="button" style="display:none;">今すぐクラウドと同期</button>
+        <button class="secondary-action-btn" id="logoutBtn" type="button" style="display:none;">ログアウト</button>
+      </div>
+
+      <div class="account-info-sub" id="firebaseSetupNote"></div>
+    </div>
+  </div>
+
+  <!-- Activity & Evaluation Modal -->
+  <div class="modal-backdrop" id="logModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">最近のアクティビティ</div>
+        <button class="modal-close" id="closeLogBtn" type="button">閉じる</button>
+      </div>
+
+      <div class="period-tabs" id="periodTabs">
+        <button class="period-tab active" data-period="week" type="button">1週間</button>
+        <button class="period-tab" data-period="month" type="button">1ヶ月</button>
+        <button class="period-tab" data-period="year" type="button">1年</button>
+      </div>
+
+      <div class="eval-box">
+        <div class="eval-header">
+          <div class="eval-rank" id="evalRank">評価: スタート地点</div>
+          <div class="eval-streak" id="evalStreak">連続 0日</div>
+        </div>
+        <div class="eval-desc" id="evalDesc">まずは1セット（25分）の集中から記録を始めましょう。</div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label" id="statLabel1">期間合計</div>
+          <div class="stat-value" id="statVal1">0m</div>
+          <div class="stat-sub" id="statSub1">0 完了</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="statLabel2">1日平均</div>
+          <div class="stat-value" id="statVal2">0m</div>
+          <div class="stat-sub" id="statSub2">稼働日ベース</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label" id="statLabel3">最高記録</div>
+          <div class="stat-value" id="statVal3">0m</div>
+          <div class="stat-sub" id="statSub3">期間内ピーク</div>
+        </div>
+      </div>
+
+      <div class="chart-header">
+        <div class="chart-title" id="chartTitle">直近7日間の推移</div>
+        <div class="chart-max" id="chartMax">最大 60m</div>
+      </div>
+      <div class="bar-chart" id="barChart"></div>
+      <div class="bar-labels" id="barLabels"></div>
+
+      <div class="modal-actions">
+        <button class="subtle-action-btn" id="toggleDemoBtn" type="button">サンプルデータ表示: OFF</button>
+        <button class="subtle-action-btn" id="resetCycleBtn" type="button">サイクル数を1に戻す</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FIREBASE_CONFIG = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT_ID.appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+      };
+
+      const isFirebaseConfigured =
+        FIREBASE_CONFIG.apiKey &&
+        !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
+        FIREBASE_CONFIG.projectId &&
+        !FIREBASE_CONFIG.projectId.startsWith("YOUR_");
+
+      // 8-step sequence: 25, 5, 25, 5, 25, 5, 25, 20
+      const SEQUENCE = [
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 1 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 1 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 2 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 2 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 3 },
+        { type: 'short', label: 'Short Break', minutes: 5,  testSec: 3,  workIndex: 3 },
+        { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 4 },
+        { type: 'long',  label: 'Long Break',  minutes: 20, testSec: 5,  workIndex: 4 }
+      ];
+
+      const STATE_KEY = 'pomodoro_minimal_state_v1';
+      const LOG_KEY = 'pomodoro_study_logs_v1';
+
+      // DOM elements
+      const cycleText = document.getElementById('cycleText');
+      const accountBtn = document.getElementById('accountBtn');
+      const soundToggle = document.getElementById('soundToggle');
+      const phaseLabel = document.getElementById('phaseLabel');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const dotsContainer = document.getElementById('dotsContainer');
+      const resetStepBtn = document.getElementById('resetStepBtn');
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const skipBtn = document.getElementById('skipBtn');
+      const todayStudyText = document.getElementById('todayStudyText');
+      const syncStatusText = document.getElementById('syncStatusText');
+      const testModeToggle = document.getElementById('testModeToggle');
+
+      const accountModal = document.getElementById('accountModal');
+      const closeAccountBtn = document.getElementById('closeAccountBtn');
+      const accountUserTitle = document.getElementById('accountUserTitle');
+      const accountUserDesc = document.getElementById('accountUserDesc');
+      const googleLoginBtn = document.getElementById('googleLoginBtn');
+      const syncNowBtn = document.getElementById('syncNowBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const firebaseSetupNote = document.getElementById('firebaseSetupNote');
+
+      const openLogBtn = document.getElementById('openLogBtn');
+      const logModal = document.getElementById('logModal');
+      const closeLogBtn = document.getElementById('closeLogBtn');
+      const periodTabs = document.getElementById('periodTabs');
+
+      const evalRank = document.getElementById('evalRank');
+      const evalStreak = document.getElementById('evalStreak');
+      const evalDesc = document.getElementById('evalDesc');
+
+      const statLabel1 = document.getElementById('statLabel1');
+      const statVal1 = document.getElementById('statVal1');
+      const statSub1 = document.getElementById('statSub1');
+      const statLabel2 = document.getElementById('statLabel2');
+      const statVal2 = document.getElementById('statVal2');
+      const statSub2 = document.getElementById('statSub2');
+      const statLabel3 = document.getElementById('statLabel3');
+      const statVal3 = document.getElementById('statVal3');
+      const statSub3 = document.getElementById('statSub3');
+
+      const chartTitle = document.getElementById('chartTitle');
+      const chartMax = document.getElementById('chartMax');
+      const barChart = document.getElementById('barChart');
+      const barLabels = document.getElementById('barLabels');
+      const toggleDemoBtn = document.getElementById('toggleDemoBtn');
+      const resetCycleBtn = document.getElementById('resetCycleBtn');
+
+      // State
+      // isAlarming: true when countdown reached 0 and waiting for user button press
+      let state = {
+        stepIndex: 0,
+        cycleCount: 1,
+        isRunning: false,
+        isAlarming: false,
+        remainingMs: 25 * 60 * 1000,
+        endTime: null,
+        lastTickTime: null,
+        soundOn: true,
+        testMode: false
+      };
+
+      let studyLogs = {};
+      let demoLogs = null;
+      let isDemoMode = false;
+      let currentPeriod = 'week';
+      let audioCtx = null;
+      let tickInterval = null;
+      let alarmLoopTimer = null;
+
+      // Firebase runtime objects
+      let auth = null;
+      let db = null;
+      let currentUser = null;
+      let syncTimer = null;
+      let isApplyingRemote = false;
+
+      function getDateKey(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getStepDurationMs(stepIndex, isTest) {
+        const step = SEQUENCE[stepIndex];
+        return (isTest ? step.testSec : step.minutes * 60) * 1000;
+      }
+
+      function setSyncStatus(label) {
+        syncStatusText.textContent = label;
+      }
+
+      function mergeLogs(baseLogs, incomingLogs) {
+        const merged = { ...baseLogs };
+        Object.entries(incomingLogs || {}).forEach(([dateKey, entry]) => {
+          const prev = merged[dateKey] || { seconds: 0, pomodoros: 0 };
+          merged[dateKey] = {
+            seconds: Math.max(prev.seconds || 0, entry.seconds || 0),
+            pomodoros: Math.max(prev.pomodoros || 0, entry.pomodoros || 0)
+          };
+        });
+        return merged;
+      }
+
+      function loadLocalAll() {
+        try {
+          const savedLogs = localStorage.getItem(LOG_KEY);
+          if (savedLogs) studyLogs = JSON.parse(savedLogs);
+
+          const savedState = localStorage.getItem(STATE_KEY);
+          if (savedState) {
+            const parsed = JSON.parse(savedState);
+            state = { ...state, ...parsed };
+
+            if (state.isRunning && state.endTime) {
+              const now = Date.now();
+              if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+                const effectiveEnd = Math.min(now, state.endTime);
+                const elapsedSec = Math.max(0, (effectiveEnd - state.lastTickTime) / 1000);
+                addStudySeconds(elapsedSec, false);
+              }
+
+              if (now >= state.endTime) {
+                // Trigger alarm and wait for user button press (do not auto-advance)
+                triggerAlarmAtCompletion();
+              } else {
+                state.remainingMs = state.endTime - now;
+                state.lastTickTime = now;
+              }
+            } else if (state.isAlarming) {
+              state.isRunning = false;
+              state.remainingMs = 0;
+              state.endTime = null;
+              state.lastTickTime = null;
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function saveLocalState() {
+        try {
+          localStorage.setItem(STATE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function saveLocalLogs() {
+        try {
+          localStorage.setItem(LOG_KEY, JSON.stringify(studyLogs));
+        } catch (e) {}
+      }
+
+      function scheduleCloudSync() {
+        if (!currentUser || !db || isApplyingRemote) return;
+        setSyncStatus('クラウド保存待機中...');
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          pushToCloud();
+        }, 1200);
+      }
+
+      async function pushToCloud() {
+        if (!currentUser || !db) return;
+        try {
+          setSyncStatus('クラウドに同期中...');
+          const userDocRef = db.collection('users').doc(currentUser.uid);
+          await userDocRef.set({
+            email: currentUser.email || '',
+            displayName: currentUser.displayName || '',
+            logs: studyLogs,
+            timerState: {
+              stepIndex: state.stepIndex,
+              cycleCount: state.cycleCount,
+              isRunning: state.isRunning,
+              isAlarming: state.isAlarming,
+              remainingMs: state.remainingMs,
+              endTime: state.endTime,
+              soundOn: state.soundOn
+            },
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          setSyncStatus(`同期済み (${currentUser.email || 'アカウント'})`);
+        } catch (err) {
+          console.error(err);
+          setSyncStatus('同期エラー（ローカル保存中）');
+        }
+      }
+
+      async function pullAndMergeFromCloud() {
+        if (!currentUser || !db) return;
+        try {
+          setSyncStatus('クラウドから読み込み中...');
+          const userDocRef = db.collection('users').doc(currentUser.uid);
+          const snap = await userDocRef.get();
+          isApplyingRemote = true;
+
+          if (snap.exists) {
+            const data = snap.data() || {};
+            if (data.logs) {
+              studyLogs = mergeLogs(studyLogs, data.logs);
+              saveLocalLogs();
+            }
+            if (data.timerState && !state.isRunning && !state.isAlarming) {
+              state.stepIndex = Number.isInteger(data.timerState.stepIndex) ? data.timerState.stepIndex : state.stepIndex;
+              state.cycleCount = Number.isInteger(data.timerState.cycleCount) ? data.timerState.cycleCount : state.cycleCount;
+              if (typeof data.timerState.remainingMs === 'number') {
+                state.remainingMs = data.timerState.remainingMs;
+              }
+              if (typeof data.timerState.soundOn === 'boolean') {
+                state.soundOn = data.timerState.soundOn;
+              }
+              saveLocalState();
+            }
+          }
+          isApplyingRemote = false;
+          await pushToCloud();
+          render();
+          if (logModal.classList.contains('open')) renderLogModal();
+        } catch (err) {
+          isApplyingRemote = false;
+          console.error(err);
+          setSyncStatus('読み込みエラー');
+        }
+      }
+
+      function initFirebase() {
+        if (!isFirebaseConfigured || typeof firebase === 'undefined') {
+          setSyncStatus('ローカル保存モード（Firebase未設定）');
+          firebaseSetupNote.textContent =
+            '※ 複数端末でのクラウド同期を使うには、index.html 内の FIREBASE_CONFIG に自分のFirebaseプロジェクト設定を入力してください。';
+          return;
+        }
+
+        firebaseSetupNote.textContent = '';
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        auth.onAuthStateChanged(async (user) => {
+          currentUser = user;
+          updateAccountUI();
+          if (user) {
+            await pullAndMergeFromCloud();
+          } else {
+            setSyncStatus('ローカル保存モード（未ログイン）');
+          }
+        });
+      }
+
+      function updateAccountUI() {
+        if (!isFirebaseConfigured) {
+          accountBtn.textContent = '同期設定';
+          accountUserTitle.textContent = 'Firebase未設定（ローカル保存）';
+          accountUserDesc.textContent =
+            'この端末のブラウザ内には記録できますが、別端末とログイン同期するにはFirebase設定が必要です。';
+          googleLoginBtn.style.display = 'none';
+          syncNowBtn.style.display = 'none';
+          logoutBtn.style.display = 'none';
+          return;
+        }
+
+        if (currentUser) {
+          const shortName = currentUser.displayName || currentUser.email || 'ログイン中';
+          accountBtn.textContent = shortName;
+          accountUserTitle.textContent = `ログイン中: ${shortName}`;
+          accountUserDesc.textContent =
+            '学習記録とサイクル状態がクラウドに保存されます。別端末から同じGoogleアカウントでログインすると参照・記録できます。';
+          googleLoginBtn.style.display = 'none';
+          syncNowBtn.style.display = 'block';
+          logoutBtn.style.display = 'block';
+        } else {
+          accountBtn.textContent = 'ログイン';
+          accountUserTitle.textContent = '未ログイン（端末ローカル保存）';
+          accountUserDesc.textContent =
+            'Googleアカウントでログインすると、どの端末からでも学習記録の追加やグラフ参照ができます。';
+          googleLoginBtn.style.display = 'block';
+          syncNowBtn.style.display = 'none';
+          logoutBtn.style.display = 'none';
+        }
+      }
+
+      function addStudySeconds(sec, triggerSync = true) {
+        if (state.testMode || sec <= 0) return;
+        const key = getDateKey();
+        if (!studyLogs[key]) {
+          studyLogs[key] = { seconds: 0, pomodoros: 0 };
+        }
+        studyLogs[key].seconds += sec;
+        saveLocalLogs();
+        if (triggerSync) scheduleCloudSync();
+      }
+
+      function incrementPomodoroCount(triggerSync = true) {
+        if (state.testMode) return;
+        const key = getDateKey();
+        if (!studyLogs[key]) {
+          studyLogs[key] = { seconds: 0, pomodoros: 0 };
+        }
+        studyLogs[key].pomodoros += 1;
+        saveLocalLogs();
+        if (triggerSync) scheduleCloudSync();
+      }
+
+      // Acoustic wooden marimba / desk bell chime + vibration
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function triggerVibration(pattern = [220, 120, 220]) {
+        if (!state.soundOn) return;
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(pattern);
+          } catch (e) {}
+        }
+      }
+
+      function stopVibration() {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(0);
+          } catch (e) {}
+        }
+      }
+
+      function playAlarmPulse(stepType) {
+        if (!state.soundOn) return;
+        initAudio();
+        triggerVibration([240, 120, 240]);
+
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const patterns = {
+          work:  [523.25, 783.99],
+          short: [659.25, 523.25],
+          long:  [783.99, 659.25, 523.25]
+        };
+        const notes = patterns[stepType] || [523.25, 783.99];
+
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.22;
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, start);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, start);
+
+          const overtoneGain = audioCtx.createGain();
+          overtoneGain.gain.setValueAtTime(0.14, start);
+          overtoneGain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1600, start);
+          filter.frequency.exponentialRampToValueAtTime(420, start + 0.9);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.24, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 1.1);
+
+          osc1.connect(filter);
+          osc2.connect(overtoneGain);
+          overtoneGain.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc1.start(start);
+          osc2.start(start);
+          osc1.stop(start + 1.15);
+          osc2.stop(start + 1.15);
+        });
+      }
+
+      function startAlarmLoop() {
+        stopAlarmLoop();
+        const currentType = SEQUENCE[state.stepIndex].type;
+        playAlarmPulse(currentType);
+        alarmLoopTimer = setInterval(() => {
+          if (!state.isAlarming || !state.soundOn) {
+            stopAlarmLoop();
+            return;
+          }
+          playAlarmPulse(currentType);
+        }, 2200);
+      }
+
+      function stopAlarmLoop() {
+        if (alarmLoopTimer) {
+          clearInterval(alarmLoopTimer);
+          alarmLoopTimer = null;
+        }
+        stopVibration();
+      }
+
+      // When countdown reaches 0, stop ticking and enter alarm hold state
+      function triggerAlarmAtCompletion() {
+        const finishedStep = SEQUENCE[state.stepIndex];
+        if (finishedStep.type === 'work') {
+          incrementPomodoroCount(false);
+        }
+
+        state.isRunning = false;
+        state.isAlarming = true;
+        state.remainingMs = 0;
+        state.endTime = null;
+        state.lastTickTime = null;
+
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+        startAlarmLoop();
+      }
+
+      // User presses button to stop alarm and advance to next step (paused until started)
+      function stopAlarmAndAdvanceStep() {
+        stopAlarmLoop();
+        state.isAlarming = false;
+        state.isRunning = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+
+        state.stepIndex += 1;
+        if (state.stepIndex >= SEQUENCE.length) {
+          state.stepIndex = 0;
+          state.cycleCount += 1;
+        }
+
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      }
+
+      function formatTimer(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function formatDurationShort(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60);
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m`;
+      }
+
+      function renderDots() {
+        dotsContainer.innerHTML = '';
+        SEQUENCE.forEach((step, idx) => {
+          const dot = document.createElement('div');
+          dot.className = 'dot';
+          if (step.type === 'short') dot.classList.add('break-dot');
+          if (step.type === 'long') dot.classList.add('long-dot');
+          if (idx < state.stepIndex) dot.classList.add('done');
+          if (idx === state.stepIndex) dot.classList.add('active');
+          dotsContainer.appendChild(dot);
+        });
+      }
+
+      function render() {
+        const currentStep = SEQUENCE[state.stepIndex];
+        cycleText.textContent = `Cycle ${state.cycleCount} · ${currentStep.workIndex} / 4`;
+        soundToggle.textContent = state.soundOn ? 'Alarm: ON' : 'Alarm: OFF';
+
+        phaseLabel.textContent = state.isAlarming ? `${currentStep.label} · 完了` : currentStep.label;
+        phaseLabel.className = 'phase-label';
+        if (state.isAlarming) {
+          phaseLabel.classList.add('alarming');
+        } else {
+          if (currentStep.type === 'short') phaseLabel.classList.add('break');
+          if (currentStep.type === 'long') phaseLabel.classList.add('long-break');
+        }
+
+        const formattedTime = formatTimer(state.remainingMs);
+        timerDisplay.textContent = formattedTime;
+        timerDisplay.className = 'timer-display' + (state.isAlarming ? ' alarming' : '');
+        document.title = state.isAlarming
+          ? `完了! · ${currentStep.label}`
+          : `${formattedTime} · ${currentStep.label}`;
+
+        if (state.isAlarming) {
+          startPauseBtn.textContent = '止めて次へ';
+          startPauseBtn.classList.add('alarm-stop');
+          resetStepBtn.disabled = true;
+          skipBtn.disabled = true;
+        } else {
+          startPauseBtn.textContent = state.isRunning ? '一時停止' : '開始';
+          startPauseBtn.classList.remove('alarm-stop');
+          resetStepBtn.disabled = false;
+          skipBtn.disabled = false;
+        }
+
+        testModeToggle.checked = state.testMode;
+
+        const todayData = studyLogs[getDateKey()] || { seconds: 0, pomodoros: 0 };
+        todayStudyText.textContent = `今日 ${formatDurationShort(todayData.seconds)}`;
+
+        renderDots();
+      }
+
+      function tick() {
+        if (!state.isRunning || state.isAlarming) return;
+        const now = Date.now();
+
+        if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+          const deltaSec = (now - state.lastTickTime) / 1000;
+          addStudySeconds(deltaSec, false);
+        }
+        state.lastTickTime = now;
+
+        const diff = state.endTime - now;
+        if (diff <= 0) {
+          triggerAlarmAtCompletion();
+        } else {
+          state.remainingMs = diff;
+          saveLocalState();
+          render();
+        }
+      }
+
+      function startLoop() {
+        if (tickInterval) clearInterval(tickInterval);
+        tickInterval = setInterval(tick, 250);
+      }
+
+      function getActiveLogs() {
+        if (!isDemoMode) return studyLogs;
+        if (!demoLogs) {
+          demoLogs = {};
+          for (let i = 0; i < 365; i++) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const seed = (i * 17 + d.getDay() * 13) % 10;
+            if (seed > 2 || i < 4) {
+              const pomos = (seed % 5) + 1;
+              demoLogs[getDateKey(d)] = {
+                seconds: pomos * 25 * 60,
+                pomodoros: pomos
+              };
+            }
+          }
+        }
+        return demoLogs;
+      }
+
+      function calculateStreak(logs) {
+        let streak = 0;
+        const today = new Date();
+        const todayEntry = logs[getDateKey(today)];
+        let offset = (todayEntry && todayEntry.seconds >= 60) ? 0 : 1;
+
+        while (true) {
+          const d = new Date();
+          d.setDate(d.getDate() - offset);
+          const entry = logs[getDateKey(d)];
+          if (entry && entry.seconds >= 60) {
+            streak++;
+            offset++;
+          } else {
+            break;
+          }
+        }
+        return streak;
+      }
+
+      function evaluateActivity(period, totalSec, activeDays) {
+        const totalHours = totalSec / 3600;
+        const avgDailyMin = activeDays > 0 ? (totalSec / 60) / activeDays : 0;
+
+        if (totalSec < 60) {
+          return {
+            rank: '評価: 記録待機中',
+            desc: 'タイマーを開始すると、集中時間と継続ペースが自動で分析されます。'
+          };
+        }
+
+        if (period === 'week') {
+          if (totalHours >= 14 && activeDays >= 6) {
+            return {
+              rank: '評価: S · 圧倒的な集中習慣',
+              desc: `直近7日間で${activeDays}日稼働・合計${formatDurationShort(totalSec)}。理想的なペースを維持しています。`
+            };
+          } else if (totalHours >= 7 || activeDays >= 4) {
+            return {
+              rank: '評価: A · 安定したリズム',
+              desc: `週${activeDays}日のペースで継続中。稼働日は平均${Math.round(avgDailyMin)}分集中できています。`
+            };
+          } else {
+            return {
+              rank: '評価: B · ウォームアップ',
+              desc: `まずは週4日以上の稼働を目指すと、集中のリズムが定着しやすくなります。`
+            };
+          }
+        }
+
+        if (period === 'month') {
+          const activeRate = Math.round((activeDays / 30) * 100);
+          if (totalHours >= 50 && activeRate >= 70) {
+            return {
+              rank: '評価: S · 高い継続力',
+              desc: `30日間の稼働率${activeRate}%（${activeDays}日）。月間50時間超えの非常に安定した学習量です。`
+            };
+          } else if (totalHours >= 20 || activeRate >= 45) {
+            return {
+              rank: '評価: A · 着実な積み上げ',
+              desc: `30日間のうち${activeDays}日稼働（稼働率${activeRate}%）。無理なく習慣化が進んでいます。`
+            };
+          } else {
+            return {
+              rank: '評価: B · ペース構築中',
+              desc: `現在の稼働率は${activeRate}%です。1日1ポモドーロ（25分）でも記録をつなぐと伸びやすくなります。`
+            };
+          }
+        }
+
+        if (totalHours >= 400) {
+          return {
+            rank: '評価: S · 年間マスターペース',
+            desc: `年間累計${formatDurationShort(totalSec)}を達成。長期的な継続力が明確な実績になっています。`
+          };
+        } else if (totalHours >= 120) {
+          return {
+            rank: '評価: A · 堅実な長期継続',
+            desc: `年間累計${formatDurationShort(totalSec)}。月ごとの波を抑えながら着実に積み上がっています。`
+          };
+        } else {
+          return {
+            rank: '評価: B · スタートフェーズ',
+            desc: `年間累計${formatDurationShort(totalSec)}。月単位のグラフを埋めていくことで長期の成長が可視化されます。`
+          };
+        }
+      }
+
+      function renderLogModal() {
+        const logs = getActiveLogs();
+        const streak = calculateStreak(logs);
+        evalStreak.textContent = `連続 ${streak}日`;
+
+        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+        let bars = [];
+        let totalSec = 0;
+        let totalPomo = 0;
+        let activeDays = 0;
+        let peakSec = 0;
+
+        barChart.classList.remove('dense');
+        barLabels.classList.remove('dense');
+
+        if (currentPeriod === 'week') {
+          chartTitle.textContent = '直近7日間の推移';
+          statLabel1.textContent = '7日間合計';
+          statLabel2.textContent = '1日平均';
+          statLabel3.textContent = '日別最高';
+          statSub2.textContent = '7日間平均';
+          statSub3.textContent = '1日のピーク';
+
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const entry = logs[getDateKey(d)] || { seconds: 0, pomodoros: 0 };
+            totalSec += entry.seconds;
+            totalPomo += entry.pomodoros;
+            if (entry.seconds >= 60) activeDays++;
+            if (entry.seconds > peakSec) peakSec = entry.seconds;
+
+            const mins = Math.floor(entry.seconds / 60);
+            bars.push({
+              value: mins,
+              topText: mins > 0 ? `${mins}m` : '',
+              label: i === 0 ? '今日' : dayNames[d.getDay()],
+              isCurrent: i === 0
+            });
+          }
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 7);
+          statVal3.textContent = formatDurationShort(peakSec);
+
+          const evaluation = evaluateActivity('week', totalSec, activeDays);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+
+        } else if (currentPeriod === 'month') {
+          chartTitle.textContent = '直近30日間の推移';
+          statLabel1.textContent = '30日間合計';
+          statLabel2.textContent = '1日平均';
+          statLabel3.textContent = '稼働日数';
+          statSub2.textContent = '30日間平均';
+          statSub3.textContent = '30日中の記録日';
+
+          barChart.classList.add('dense');
+          barLabels.classList.add('dense');
+
+          for (let i = 29; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const entry = logs[getDateKey(d)] || { seconds: 0, pomodoros: 0 };
+            totalSec += entry.seconds;
+            totalPomo += entry.pomodoros;
+            if (entry.seconds >= 60) activeDays++;
+            if (entry.seconds > peakSec) peakSec = entry.seconds;
+
+            const mins = Math.floor(entry.seconds / 60);
+            const showLabel = (i === 0 || i === 7 || i === 14 || i === 21 || i === 29);
+            bars.push({
+              value: mins,
+              topText: '',
+              label: i === 0 ? '今日' : (showLabel ? `${d.getMonth() + 1}/${d.getDate()}` : ''),
+              isCurrent: i === 0
+            });
+          }
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 30);
+          statVal3.textContent = `${activeDays}日`;
+
+          const evaluation = evaluateActivity('month', totalSec, activeDays);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+
+        } else if (currentPeriod === 'year') {
+          chartTitle.textContent = '直近12ヶ月の推移';
+          statLabel1.textContent = '1年間合計';
+          statLabel2.textContent = '月平均';
+          statLabel3.textContent = '月別最高';
+          statSub2.textContent = '12ヶ月平均';
+          statSub3.textContent = '1ヶ月のピーク';
+
+          const now = new Date();
+          const monthBuckets = [];
+          for (let i = 11; i >= 0; i--) {
+            const target = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            monthBuckets.push({
+              year: target.getFullYear(),
+              month: target.getMonth(),
+              seconds: 0,
+              pomodoros: 0,
+              isCurrent: i === 0
+            });
+          }
+
+          Object.entries(logs).forEach(([dateStr, entry]) => {
+            const [yStr, mStr] = dateStr.split('-');
+            const y = parseInt(yStr, 10);
+            const m = parseInt(mStr, 10) - 1;
+            const bucket = monthBuckets.find((b) => b.year === y && b.month === m);
+            if (bucket) {
+              bucket.seconds += entry.seconds || 0;
+              bucket.pomodoros += entry.pomodoros || 0;
+            }
+          });
+
+          monthBuckets.forEach((b) => {
+            totalSec += b.seconds;
+            totalPomo += b.pomodoros;
+            if (b.seconds > peakSec) peakSec = b.seconds;
+            const hours = Math.round((b.seconds / 3600) * 10) / 10;
+            bars.push({
+              value: Math.floor(b.seconds / 60),
+              topText: hours >= 1 ? `${Math.round(hours)}h` : '',
+              label: `${b.month + 1}月`,
+              isCurrent: b.isCurrent
+            });
+          });
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 12);
+          statVal3.textContent = formatDurationShort(peakSec);
+
+          const evaluation = evaluateActivity('year', totalSec, activeDays);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+        }
+
+        const defaultScale = currentPeriod === 'year' ? 600 : 60;
+        const maxVal = Math.max(defaultScale, ...bars.map((b) => b.value));
+        chartMax.textContent = `上限目安 ${formatDurationShort(maxVal * 60)}`;
+
+        barChart.innerHTML = '';
+        barLabels.innerHTML = '';
+
+        bars.forEach((b) => {
+          const col = document.createElement('div');
+          col.className = 'bar-col';
+
+          const topLabel = document.createElement('div');
+          topLabel.className = 'bar-minutes';
+          topLabel.textContent = b.topText;
+
+          const fill = document.createElement('div');
+          fill.className = 'bar-fill';
+          if (b.value === 0) {
+            fill.classList.add('empty');
+            fill.style.height = '3px';
+          } else {
+            const pct = Math.max(5, Math.round((b.value / maxVal) * 92));
+            fill.style.height = `${pct}px`;
+            if (b.isCurrent) fill.classList.add('current');
+          }
+
+          col.appendChild(topLabel);
+          col.appendChild(fill);
+          barChart.appendChild(col);
+
+          const bottomLabel = document.createElement('div');
+          bottomLabel.className = 'bar-day' + (b.isCurrent ? ' today' : '');
+          bottomLabel.textContent = b.label;
+          barLabels.appendChild(bottomLabel);
+        });
+      }
+
+      // Account & Sync Event Listeners
+      accountBtn.addEventListener('click', () => {
+        updateAccountUI();
+        accountModal.classList.add('open');
+      });
+
+      closeAccountBtn.addEventListener('click', () => {
+        accountModal.classList.remove('open');
+      });
+
+      accountModal.addEventListener('click', (e) => {
+        if (e.target === accountModal) accountModal.classList.remove('open');
+      });
+
+      googleLoginBtn.addEventListener('click', async () => {
+        if (!auth) return;
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await auth.signInWithPopup(provider);
+        } catch (err) {
+          console.error(err);
+          alert('ログインに失敗しました。Firebaseの認証設定や承認済みドメインを確認してください。');
+        }
+      });
+
+      syncNowBtn.addEventListener('click', async () => {
+        await pullAndMergeFromCloud();
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        if (!auth) return;
+        await auth.signOut();
+      });
+
+      // Timer & Alarm Event Listeners
+      startPauseBtn.addEventListener('click', () => {
+        initAudio();
+
+        if (state.isAlarming) {
+          stopAlarmAndAdvanceStep();
+          return;
+        }
+
+        const now = Date.now();
+        if (state.isRunning) {
+          if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
+            addStudySeconds((now - state.lastTickTime) / 1000, false);
+          }
+          state.remainingMs = Math.max(0, state.endTime - now);
+          state.isRunning = false;
+          state.endTime = null;
+          state.lastTickTime = null;
+        } else {
+          state.isRunning = true;
+          state.endTime = now + state.remainingMs;
+          state.lastTickTime = now;
+        }
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      });
+
+      resetStepBtn.addEventListener('click', () => {
+        if (state.isAlarming) return;
+        state.isRunning = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      });
+
+      skipBtn.addEventListener('click', () => {
+        if (state.isAlarming) return;
+        initAudio();
+        const wasRunning = state.isRunning;
+        state.stepIndex += 1;
+        if (state.stepIndex >= SEQUENCE.length) {
+          state.stepIndex = 0;
+          state.cycleCount += 1;
+        }
+        const dur = getStepDurationMs(state.stepIndex, state.testMode);
+        state.remainingMs = dur;
+        if (wasRunning) {
+          const now = Date.now();
+          state.endTime = now + dur;
+          state.lastTickTime = now;
+        } else {
+          state.endTime = null;
+          state.lastTickTime = null;
+        }
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      });
+
+      soundToggle.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        if (state.soundOn) {
+          initAudio();
+          playAlarmPulse('work');
+        } else {
+          stopVibration();
+        }
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      });
+
+      testModeToggle.addEventListener('change', (e) => {
+        stopAlarmLoop();
+        state.testMode = e.target.checked;
+        state.isRunning = false;
+        state.isAlarming = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveLocalState();
+        render();
+      });
+
+      periodTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.period-tab');
+        if (!tab) return;
+        currentPeriod = tab.dataset.period;
+        periodTabs.querySelectorAll('.period-tab').forEach((el) => {
+          el.classList.toggle('active', el === tab);
+        });
+        renderLogModal();
+      });
+
+      toggleDemoBtn.addEventListener('click', () => {
+        isDemoMode = !isDemoMode;
+        toggleDemoBtn.textContent = `サンプルデータ表示: ${isDemoMode ? 'ON' : 'OFF'}`;
+        renderLogModal();
+      });
+
+      openLogBtn.addEventListener('click', () => {
+        renderLogModal();
+        logModal.classList.add('open');
+      });
+
+      closeLogBtn.addEventListener('click', () => {
+        logModal.classList.remove('open');
+      });
+
+      logModal.addEventListener('click', (e) => {
+        if (e.target === logModal) logModal.classList.remove('open');
+      });
+
+      resetCycleBtn.addEventListener('click', () => {
+        state.cycleCount = 1;
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+        logModal.classList.remove('open');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.isRunning) {
+          tick();
+        }
+      });
+
+      // Boot
+      loadLocalAll();
+      render();
+      updateAccountUI();
+      initFirebase();
+      startLoop();
+      if (state.isAlarming) {
+        startAlarmLoop();
+      }
+    })();
+  </script>
+</body>
+</html>

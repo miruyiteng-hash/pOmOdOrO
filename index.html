@@ -11,6 +11,7 @@
     :root {
       --bg: #f7f6f2;
       --surface: #efede7;
+      --surface-strong: #e6e3da;
       --text: #1f1f1d;
       --text-muted: #787670;
       --text-faint: #b3b0a8;
@@ -26,6 +27,7 @@
       :root {
         --bg: #181817;
         --surface: #222220;
+        --surface-strong: #2c2c29;
         --text: #eceae4;
         --text-muted: #8e8c84;
         --text-faint: #52504a;
@@ -250,7 +252,7 @@
       cursor: pointer;
     }
 
-    /* Modal (Study Log) */
+    /* Modal (Activity & Evaluation) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -270,9 +272,11 @@
       background-color: var(--bg);
       width: 100%;
       max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
       border-top-left-radius: 20px;
       border-top-right-radius: 20px;
-      padding: 24px 24px max(28px, env(safe-area-inset-bottom));
+      padding: 24px 22px max(28px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       animation: slideUp 0.22s ease-out;
     }
@@ -286,7 +290,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
 
     .modal-title {
@@ -304,52 +308,133 @@
       cursor: pointer;
     }
 
+    /* Segmented Tabs (1W / 1M / 1Y) */
+    .period-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background-color: var(--surface);
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+
+    .period-tab {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .period-tab.active {
+      background-color: var(--bg);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Evaluation Box */
+    .eval-box {
+      background-color: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .eval-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .eval-rank {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .eval-streak {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eval-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Stats Grid */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 28px;
+      gap: 10px;
+      margin-bottom: 22px;
     }
 
     .stat-card {
       background-color: var(--surface);
-      padding: 14px 12px;
+      padding: 12px 10px;
       border-radius: 12px;
     }
 
     .stat-label {
       font-size: 11px;
       color: var(--text-muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     .stat-value {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
 
     .stat-sub {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
-      margin-top: 4px;
+      margin-top: 3px;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* Chart */
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
     }
 
     .chart-title {
       font-size: 12px;
       color: var(--text-muted);
-      margin-bottom: 14px;
+    }
+
+    .chart-max {
+      font-size: 11px;
+      color: var(--text-faint);
+      font-variant-numeric: tabular-nums;
     }
 
     .bar-chart {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      height: 110px;
-      gap: 10px;
-      padding-top: 16px;
+      height: 120px;
+      gap: 8px;
+      padding-top: 18px;
       border-bottom: 1px solid var(--border);
+    }
+
+    .bar-chart.dense {
+      gap: 3px;
     }
 
     .bar-col {
@@ -359,6 +444,7 @@
       align-items: center;
       height: 100%;
       justify-content: flex-end;
+      min-width: 0;
     }
 
     .bar-minutes {
@@ -367,6 +453,11 @@
       margin-bottom: 4px;
       font-variant-numeric: tabular-nums;
       height: 12px;
+      white-space: nowrap;
+    }
+
+    .bar-chart.dense .bar-minutes {
+      display: none;
     }
 
     .bar-fill {
@@ -375,26 +466,39 @@
       background-color: var(--text);
       border-radius: 3px 3px 0 0;
       min-height: 2px;
-      transition: height 0.3s ease;
+      transition: height 0.25s ease;
+    }
+
+    .bar-chart.dense .bar-fill {
+      border-radius: 2px 2px 0 0;
     }
 
     .bar-fill.empty {
       background-color: var(--border);
     }
 
+    .bar-fill.current {
+      background-color: var(--accent-long);
+    }
+
     .bar-labels {
       display: flex;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       margin-top: 8px;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
+    }
+
+    .bar-labels.dense {
+      gap: 3px;
     }
 
     .bar-day {
       flex: 1;
       text-align: center;
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .bar-day.today {
@@ -402,15 +506,26 @@
       font-weight: 600;
     }
 
-    .reset-all-btn {
+    /* Modal Footer Actions */
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .subtle-action-btn {
       background: none;
       border: none;
       color: var(--text-faint);
       font-size: 11px;
       cursor: pointer;
-      display: block;
-      margin: 0 auto;
-      padding: 6px;
+      padding: 6px 4px;
+    }
+
+    .subtle-action-btn:hover {
+      color: var(--text-muted);
     }
   </style>
 </head>
@@ -435,8 +550,8 @@
 
     <footer class="footer">
       <button class="study-summary-btn" id="openLogBtn" type="button">
-        <span class="muted">今日の学習</span>
-        <span id="todayStudyText">0m</span>
+        <span class="muted">アクティビティ</span>
+        <span id="todayStudyText">今日 0m</span>
       </button>
 
       <label class="test-mode-row">
@@ -446,37 +561,57 @@
     </footer>
   </div>
 
-  <!-- Study Log Modal -->
+  <!-- Activity & Evaluation Modal -->
   <div class="modal-backdrop" id="logModal">
     <div class="modal-sheet">
       <div class="modal-header">
-        <div class="modal-title">学習記録</div>
+        <div class="modal-title">最近のアクティビティ</div>
         <button class="modal-close" id="closeLogBtn" type="button">閉じる</button>
+      </div>
+
+      <div class="period-tabs" id="periodTabs">
+        <button class="period-tab active" data-period="week" type="button">1週間</button>
+        <button class="period-tab" data-period="month" type="button">1ヶ月</button>
+        <button class="period-tab" data-period="year" type="button">1年</button>
+      </div>
+
+      <div class="eval-box">
+        <div class="eval-header">
+          <div class="eval-rank" id="evalRank">評価: スタート地点</div>
+          <div class="eval-streak" id="evalStreak">連続 0日</div>
+        </div>
+        <div class="eval-desc" id="evalDesc">まずは1セット（25分）の集中から記録を始めましょう。</div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-label">今日</div>
-          <div class="stat-value" id="statTodayTime">0m</div>
-          <div class="stat-sub" id="statTodayPomo">0 完了</div>
+          <div class="stat-label" id="statLabel1">期間合計</div>
+          <div class="stat-value" id="statVal1">0m</div>
+          <div class="stat-sub" id="statSub1">0 完了</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">直近7日間</div>
-          <div class="stat-value" id="statWeekTime">0m</div>
-          <div class="stat-sub" id="statWeekPomo">0 完了</div>
+          <div class="stat-label" id="statLabel2">1日平均</div>
+          <div class="stat-value" id="statVal2">0m</div>
+          <div class="stat-sub" id="statSub2">稼働日ベース</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">累計</div>
-          <div class="stat-value" id="statTotalTime">0m</div>
-          <div class="stat-sub" id="statTotalPomo">0 完了</div>
+          <div class="stat-label" id="statLabel3">最高記録</div>
+          <div class="stat-value" id="statVal3">0m</div>
+          <div class="stat-sub" id="statSub3">期間内ピーク</div>
         </div>
       </div>
 
-      <div class="chart-title">直近7日間の推移</div>
+      <div class="chart-header">
+        <div class="chart-title" id="chartTitle">直近7日間の推移</div>
+        <div class="chart-max" id="chartMax">最大 60m</div>
+      </div>
       <div class="bar-chart" id="barChart"></div>
       <div class="bar-labels" id="barLabels"></div>
 
-      <button class="reset-all-btn" id="resetCycleBtn" type="button">サイクル数を1に戻す</button>
+      <div class="modal-actions">
+        <button class="subtle-action-btn" id="toggleDemoBtn" type="button">サンプルデータ表示: OFF</button>
+        <button class="subtle-action-btn" id="resetCycleBtn" type="button">サイクル数を1に戻す</button>
+      </div>
     </div>
   </div>
 
@@ -512,14 +647,27 @@
       const openLogBtn = document.getElementById('openLogBtn');
       const logModal = document.getElementById('logModal');
       const closeLogBtn = document.getElementById('closeLogBtn');
-      const statTodayTime = document.getElementById('statTodayTime');
-      const statTodayPomo = document.getElementById('statTodayPomo');
-      const statWeekTime = document.getElementById('statWeekTime');
-      const statWeekPomo = document.getElementById('statWeekPomo');
-      const statTotalTime = document.getElementById('statTotalTime');
-      const statTotalPomo = document.getElementById('statTotalPomo');
+      const periodTabs = document.getElementById('periodTabs');
+
+      const evalRank = document.getElementById('evalRank');
+      const evalStreak = document.getElementById('evalStreak');
+      const evalDesc = document.getElementById('evalDesc');
+
+      const statLabel1 = document.getElementById('statLabel1');
+      const statVal1 = document.getElementById('statVal1');
+      const statSub1 = document.getElementById('statSub1');
+      const statLabel2 = document.getElementById('statLabel2');
+      const statVal2 = document.getElementById('statVal2');
+      const statSub2 = document.getElementById('statSub2');
+      const statLabel3 = document.getElementById('statLabel3');
+      const statVal3 = document.getElementById('statVal3');
+      const statSub3 = document.getElementById('statSub3');
+
+      const chartTitle = document.getElementById('chartTitle');
+      const chartMax = document.getElementById('chartMax');
       const barChart = document.getElementById('barChart');
       const barLabels = document.getElementById('barLabels');
+      const toggleDemoBtn = document.getElementById('toggleDemoBtn');
       const resetCycleBtn = document.getElementById('resetCycleBtn');
 
       // State
@@ -536,10 +684,13 @@
 
       // Study Logs: { "YYYY-MM-DD": { seconds: number, pomodoros: number } }
       let studyLogs = {};
+      let demoLogs = null;
+      let isDemoMode = false;
+      let currentPeriod = 'week'; // 'week' | 'month' | 'year'
       let audioCtx = null;
       let tickInterval = null;
 
-      function getTodayKey(dateObj = new Date()) {
+      function getDateKey(dateObj = new Date()) {
         const y = dateObj.getFullYear();
         const m = String(dateObj.getMonth() + 1).padStart(2, '0');
         const d = String(dateObj.getDate()).padStart(2, '0');
@@ -563,7 +714,6 @@
 
             if (state.isRunning && state.endTime) {
               const now = Date.now();
-              // Credit elapsed work time while closed/backgrounded
               if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
                 const effectiveEnd = Math.min(now, state.endTime);
                 const elapsedSec = Math.max(0, (effectiveEnd - state.lastTickTime) / 1000);
@@ -571,7 +721,6 @@
               }
 
               if (now >= state.endTime) {
-                // Advance through any completed phases while away
                 catchUpPhases(now);
               } else {
                 state.remainingMs = state.endTime - now;
@@ -598,7 +747,7 @@
 
       function addStudySeconds(sec) {
         if (state.testMode || sec <= 0) return;
-        const key = getTodayKey();
+        const key = getDateKey();
         if (!studyLogs[key]) {
           studyLogs[key] = { seconds: 0, pomodoros: 0 };
         }
@@ -608,7 +757,7 @@
 
       function incrementPomodoroCount() {
         if (state.testMode) return;
-        const key = getTodayKey();
+        const key = getDateKey();
         if (!studyLogs[key]) {
           studyLogs[key] = { seconds: 0, pomodoros: 0 };
         }
@@ -666,7 +815,6 @@
         if (!audioCtx) return;
 
         const now = audioCtx.currentTime;
-        // Notes: Focus start (C5 -> G5), Short break (E5 -> C5), Long break (G5 -> E5 -> C5)
         const patterns = {
           work:  [523.25, 783.99],
           short: [659.25, 523.25],
@@ -676,8 +824,6 @@
 
         notes.forEach((freq, idx) => {
           const start = now + idx * 0.22;
-
-          // Warm fundamental + soft octave overtone
           const osc1 = audioCtx.createOscillator();
           const osc2 = audioCtx.createOscillator();
           const filter = audioCtx.createBiquadFilter();
@@ -759,8 +905,8 @@
         startPauseBtn.textContent = state.isRunning ? '一時停止' : '開始';
         testModeToggle.checked = state.testMode;
 
-        const todayData = studyLogs[getTodayKey()] || { seconds: 0, pomodoros: 0 };
-        todayStudyText.textContent = formatDurationShort(todayData.seconds);
+        const todayData = studyLogs[getDateKey()] || { seconds: 0, pomodoros: 0 };
+        todayStudyText.textContent = `今日 ${formatDurationShort(todayData.seconds)}`;
 
         renderDots();
       }
@@ -821,12 +967,305 @@
         tickInterval = setInterval(tick, 250);
       }
 
+      // Generate sample logs for previewing 1W/1M/1Y graphs
+      function getActiveLogs() {
+        if (!isDemoMode) return studyLogs;
+        if (!demoLogs) {
+          demoLogs = {};
+          for (let i = 0; i < 365; i++) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            // Simulate realistic study pattern (active ~75% of days, 1 to 6 pomodoros)
+            const seed = (i * 17 + d.getDay() * 13) % 10;
+            if (seed > 2 || i < 4) {
+              const pomos = (seed % 5) + 1;
+              demoLogs[getDateKey(d)] = {
+                seconds: pomos * 25 * 60,
+                pomodoros: pomos
+              };
+            }
+          }
+        }
+        return demoLogs;
+      }
+
+      function calculateStreak(logs) {
+        let streak = 0;
+        const today = new Date();
+        const todayEntry = logs[getDateKey(today)];
+        let offset = (todayEntry && todayEntry.seconds >= 60) ? 0 : 1;
+
+        while (true) {
+          const d = new Date();
+          d.setDate(d.getDate() - offset);
+          const entry = logs[getDateKey(d)];
+          if (entry && entry.seconds >= 60) {
+            streak++;
+            offset++;
+          } else {
+            break;
+          }
+        }
+        return streak;
+      }
+
+      function evaluateActivity(period, totalSec, activeDays, totalUnits, streak) {
+        const totalHours = totalSec / 3600;
+        const avgDailyMin = activeDays > 0 ? (totalSec / 60) / activeDays : 0;
+
+        if (totalSec < 60) {
+          return {
+            rank: '評価: 記録待機中',
+            desc: 'タイマーを開始すると、集中時間と継続ペースが自動で分析されます。'
+          };
+        }
+
+        if (period === 'week') {
+          if (totalHours >= 14 && activeDays >= 6) {
+            return {
+              rank: '評価: S · 圧倒的な集中習慣',
+              desc: `直近7日間で${activeDays}日稼働・合計${formatDurationShort(totalSec)}。理想的なペースを維持しています。`
+            };
+          } else if (totalHours >= 7 || activeDays >= 4) {
+            return {
+              rank: '評価: A · 安定したリズム',
+              desc: `週${activeDays}日のペースで継続中。稼働日は平均${Math.round(avgDailyMin)}分集中できています。`
+            };
+          } else {
+            return {
+              rank: '評価: B · ウォームアップ',
+              desc: `まずは週4日以上の稼働を目指すと、集中のリズムが定着しやすくなります。`
+            };
+          }
+        }
+
+        if (period === 'month') {
+          const activeRate = Math.round((activeDays / 30) * 100);
+          if (totalHours >= 50 && activeRate >= 70) {
+            return {
+              rank: '評価: S · 高い継続力',
+              desc: `30日間の稼働率${activeRate}%（${activeDays}日）。月間50時間超えの非常に安定した学習量です。`
+            };
+          } else if (totalHours >= 20 || activeRate >= 45) {
+            return {
+              rank: '評価: A · 着実な積み上げ',
+              desc: `30日間のうち${activeDays}日稼働（稼働率${activeRate}%）。無理なく習慣化が進んでいます。`
+            };
+          } else {
+            return {
+              rank: '評価: B · ペース構築中',
+              desc: `現在の稼働率は${activeRate}%です。1日1ポモドーロ（25分）でも記録をつなぐと伸びやすくなります。`
+            };
+          }
+        }
+
+        // year
+        if (totalHours >= 400) {
+          return {
+            rank: '評価: S · 年間マスターペース',
+            desc: `年間累計${formatDurationShort(totalSec)}を達成。長期的な継続力が明確な実績になっています。`
+          };
+        } else if (totalHours >= 120) {
+          return {
+            rank: '評価: A · 堅実な長期継続',
+            desc: `年間累計${formatDurationShort(totalSec)}。月ごとの波を抑えながら着実に積み上がっています。`
+          };
+        } else {
+          return {
+            rank: '評価: B · スタートフェーズ',
+            desc: `年間累計${formatDurationShort(totalSec)}。月単位のグラフを埋めていくことで長期の成長が可視化されます。`
+          };
+        }
+      }
+
+      // Activity Modal Rendering
+      function renderLogModal() {
+        const logs = getActiveLogs();
+        const streak = calculateStreak(logs);
+        evalStreak.textContent = `連続 ${streak}日`;
+
+        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+        let bars = [];
+        let totalSec = 0;
+        let totalPomo = 0;
+        let activeDays = 0;
+        let peakSec = 0;
+
+        barChart.classList.remove('dense');
+        barLabels.classList.remove('dense');
+
+        if (currentPeriod === 'week') {
+          chartTitle.textContent = '直近7日間の推移';
+          statLabel1.textContent = '7日間合計';
+          statLabel2.textContent = '1日平均';
+          statLabel3.textContent = '日別最高';
+          statSub2.textContent = '7日間平均';
+          statSub3.textContent = '1日のピーク';
+
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const entry = logs[getDateKey(d)] || { seconds: 0, pomodoros: 0 };
+            totalSec += entry.seconds;
+            totalPomo += entry.pomodoros;
+            if (entry.seconds >= 60) activeDays++;
+            if (entry.seconds > peakSec) peakSec = entry.seconds;
+
+            const mins = Math.floor(entry.seconds / 60);
+            bars.push({
+              value: mins,
+              topText: mins > 0 ? `${mins}m` : '',
+              label: i === 0 ? '今日' : dayNames[d.getDay()],
+              isCurrent: i === 0
+            });
+          }
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 7);
+          statVal3.textContent = formatDurationShort(peakSec);
+
+          const evaluation = evaluateActivity('week', totalSec, activeDays, 7, streak);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+
+        } else if (currentPeriod === 'month') {
+          chartTitle.textContent = '直近30日間の推移';
+          statLabel1.textContent = '30日間合計';
+          statLabel2.textContent = '1日平均';
+          statLabel3.textContent = '稼働日数';
+          statSub2.textContent = '30日間平均';
+          statSub3.textContent = '30日中の記録日';
+
+          barChart.classList.add('dense');
+          barLabels.classList.add('dense');
+
+          for (let i = 29; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const entry = logs[getDateKey(d)] || { seconds: 0, pomodoros: 0 };
+            totalSec += entry.seconds;
+            totalPomo += entry.pomodoros;
+            if (entry.seconds >= 60) activeDays++;
+            if (entry.seconds > peakSec) peakSec = entry.seconds;
+
+            const mins = Math.floor(entry.seconds / 60);
+            const showLabel = (i === 0 || i === 7 || i === 14 || i === 21 || i === 29);
+            bars.push({
+              value: mins,
+              topText: '',
+              label: i === 0 ? '今日' : (showLabel ? `${d.getMonth() + 1}/${d.getDate()}` : ''),
+              isCurrent: i === 0
+            });
+          }
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 30);
+          statVal3.textContent = `${activeDays}日`;
+
+          const evaluation = evaluateActivity('month', totalSec, activeDays, 30, streak);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+
+        } else if (currentPeriod === 'year') {
+          chartTitle.textContent = '直近12ヶ月の推移';
+          statLabel1.textContent = '1年間合計';
+          statLabel2.textContent = '月平均';
+          statLabel3.textContent = '月別最高';
+          statSub2.textContent = '12ヶ月平均';
+          statSub3.textContent = '1ヶ月のピーク';
+
+          const now = new Date();
+          const monthBuckets = [];
+          for (let i = 11; i >= 0; i--) {
+            const target = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            monthBuckets.push({
+              year: target.getFullYear(),
+              month: target.getMonth(),
+              seconds: 0,
+              pomodoros: 0,
+              isCurrent: i === 0
+            });
+          }
+
+          Object.entries(logs).forEach(([dateStr, entry]) => {
+            const [yStr, mStr] = dateStr.split('-');
+            const y = parseInt(yStr, 10);
+            const m = parseInt(mStr, 10) - 1;
+            const bucket = monthBuckets.find((b) => b.year === y && b.month === m);
+            if (bucket) {
+              bucket.seconds += entry.seconds || 0;
+              bucket.pomodoros += entry.pomodoros || 0;
+            }
+          });
+
+          monthBuckets.forEach((b) => {
+            totalSec += b.seconds;
+            totalPomo += b.pomodoros;
+            if (b.seconds > peakSec) peakSec = b.seconds;
+            const hours = Math.round((b.seconds / 3600) * 10) / 10;
+            bars.push({
+              value: Math.floor(b.seconds / 60),
+              topText: hours >= 1 ? `${Math.round(hours)}h` : '',
+              label: `${b.month + 1}月`,
+              isCurrent: b.isCurrent
+            });
+          });
+
+          statVal1.textContent = formatDurationShort(totalSec);
+          statSub1.textContent = `${totalPomo} ポモドーロ`;
+          statVal2.textContent = formatDurationShort(totalSec / 12);
+          statVal3.textContent = formatDurationShort(peakSec);
+
+          const evaluation = evaluateActivity('year', totalSec, activeDays, 12, streak);
+          evalRank.textContent = evaluation.rank;
+          evalDesc.textContent = evaluation.desc;
+        }
+
+        // Render Bar Chart
+        const defaultScale = currentPeriod === 'year' ? 600 : 60;
+        const maxVal = Math.max(defaultScale, ...bars.map((b) => b.value));
+        chartMax.textContent = `上限目安 ${formatDurationShort(maxVal * 60)}`;
+
+        barChart.innerHTML = '';
+        barLabels.innerHTML = '';
+
+        bars.forEach((b) => {
+          const col = document.createElement('div');
+          col.className = 'bar-col';
+
+          const topLabel = document.createElement('div');
+          topLabel.className = 'bar-minutes';
+          topLabel.textContent = b.topText;
+
+          const fill = document.createElement('div');
+          fill.className = 'bar-fill';
+          if (b.value === 0) {
+            fill.classList.add('empty');
+            fill.style.height = '3px';
+          } else {
+            const pct = Math.max(5, Math.round((b.value / maxVal) * 92));
+            fill.style.height = `${pct}px`;
+            if (b.isCurrent) fill.classList.add('current');
+          }
+
+          col.appendChild(topLabel);
+          col.appendChild(fill);
+          barChart.appendChild(col);
+
+          const bottomLabel = document.createElement('div');
+          bottomLabel.className = 'bar-day' + (b.isCurrent ? ' today' : '');
+          bottomLabel.textContent = b.label;
+          barLabels.appendChild(bottomLabel);
+        });
+      }
+
       // Event Listeners
       startPauseBtn.addEventListener('click', () => {
         initAudio();
         const now = Date.now();
         if (state.isRunning) {
-          // Pause
           if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
             addStudySeconds((now - state.lastTickTime) / 1000);
           }
@@ -835,7 +1274,6 @@
           state.endTime = null;
           state.lastTickTime = null;
         } else {
-          // Start / Resume
           state.isRunning = true;
           state.endTime = now + state.remainingMs;
           state.lastTickTime = now;
@@ -895,81 +1333,21 @@
         render();
       });
 
-      // Study Log Modal Rendering
-      function renderLogModal() {
-        const todayKey = getTodayKey();
-        const todayEntry = studyLogs[todayKey] || { seconds: 0, pomodoros: 0 };
-
-        statTodayTime.textContent = formatDurationShort(todayEntry.seconds);
-        statTodayPomo.textContent = `${todayEntry.pomodoros} 完了`;
-
-        // Last 7 days
-        const days = [];
-        let weekSec = 0;
-        let weekPomo = 0;
-        const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
-
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          const key = getTodayKey(d);
-          const entry = studyLogs[key] || { seconds: 0, pomodoros: 0 };
-          weekSec += entry.seconds;
-          weekPomo += entry.pomodoros;
-          days.push({
-            key,
-            label: i === 0 ? '今日' : dayNames[d.getDay()],
-            isToday: i === 0,
-            minutes: Math.floor(entry.seconds / 60)
-          });
-        }
-
-        statWeekTime.textContent = formatDurationShort(weekSec);
-        statWeekPomo.textContent = `${weekPomo} 完了`;
-
-        // All time
-        let totalSec = 0;
-        let totalPomo = 0;
-        Object.values(studyLogs).forEach((v) => {
-          totalSec += v.seconds || 0;
-          totalPomo += v.pomodoros || 0;
+      periodTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.period-tab');
+        if (!tab) return;
+        currentPeriod = tab.dataset.period;
+        periodTabs.querySelectorAll('.period-tab').forEach((el) => {
+          el.classList.toggle('active', el === tab);
         });
-        statTotalTime.textContent = formatDurationShort(totalSec);
-        statTotalPomo.textContent = `${totalPomo} 完了`;
+        renderLogModal();
+      });
 
-        // Bar Chart
-        const maxMin = Math.max(60, ...days.map((d) => d.minutes));
-        barChart.innerHTML = '';
-        barLabels.innerHTML = '';
-
-        days.forEach((d) => {
-          const col = document.createElement('div');
-          col.className = 'bar-col';
-
-          const minLabel = document.createElement('div');
-          minLabel.className = 'bar-minutes';
-          minLabel.textContent = d.minutes > 0 ? `${d.minutes}m` : '';
-
-          const fill = document.createElement('div');
-          fill.className = 'bar-fill';
-          if (d.minutes === 0) {
-            fill.classList.add('empty');
-            fill.style.height = '3px';
-          } else {
-            const pct = Math.max(6, Math.round((d.minutes / maxMin) * 84));
-            fill.style.height = `${pct}px`;
-          }
-
-          col.appendChild(minLabel);
-          col.appendChild(fill);
-          barChart.appendChild(col);
-
-          const dayLabel = document.createElement('div');
-          dayLabel.className = 'bar-day' + (d.isToday ? ' today' : '');
-          dayLabel.textContent = d.label;
-          barLabels.appendChild(dayLabel);
-        });
-      }
+      toggleDemoBtn.addEventListener('click', () => {
+        isDemoMode = !isDemoMode;
+        toggleDemoBtn.textContent = `サンプルデータ表示: ${isDemoMode ? 'ON' : 'OFF'}`;
+        renderLogModal();
+      });
 
       openLogBtn.addEventListener('click', () => {
         renderLogModal();
@@ -991,7 +1369,6 @@
         logModal.classList.remove('open');
       });
 
-      // Sync when returning from background/sleep on mobile
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && state.isRunning) {
           tick();

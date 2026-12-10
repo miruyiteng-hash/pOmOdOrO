@@ -62,7 +62,7 @@
       flex-direction: column;
       justify-content: space-between;
       align-items: center;
-      padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+      padding: max(20px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
       max-width: 480px;
       margin: 0 auto;
     }
@@ -73,24 +73,42 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13px;
-      letter-spacing: 0.04em;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.03em;
       color: var(--text-muted);
     }
 
-    .sound-toggle {
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-btn {
       background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 999px;
+      transition: opacity 0.15s, background-color 0.15s;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-btn.ghost {
       border: none;
       color: var(--text-muted);
-      font-size: 13px;
-      cursor: pointer;
-      padding: 6px 8px;
-      border-radius: 6px;
-      transition: opacity 0.15s;
+      padding: 5px 6px;
     }
 
-    .sound-toggle:active {
-      opacity: 0.5;
+    .header-btn:active {
+      opacity: 0.6;
+      background-color: var(--surface);
     }
 
     /* Center Timer */
@@ -212,7 +230,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
 
     .study-summary-btn {
@@ -238,6 +256,12 @@
       color: var(--text-muted);
     }
 
+    .sync-status {
+      font-size: 11px;
+      color: var(--text-faint);
+      letter-spacing: 0.02em;
+    }
+
     .test-mode-row {
       display: flex;
       align-items: center;
@@ -252,7 +276,7 @@
       cursor: pointer;
     }
 
-    /* Modal (Activity & Evaluation) */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -305,6 +329,51 @@
       color: var(--text-muted);
       font-size: 13px;
       padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    /* Account Box */
+    .account-card {
+      background-color: var(--surface);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .account-info-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .account-info-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .primary-action-btn {
+      width: 100%;
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .secondary-action-btn {
+      width: 100%;
+      background-color: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
       cursor: pointer;
     }
 
@@ -528,12 +597,20 @@
       color: var(--text-muted);
     }
   </style>
+
+  <!-- Firebase Compat SDK (Single-file HTML / GitHub Pages compatible) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
   <div class="app">
     <header class="header">
       <div id="cycleText">Cycle 1 · 1 / 4</div>
-      <button class="sound-toggle" id="soundToggle" type="button">Sound: ON</button>
+      <div class="header-right">
+        <button class="header-btn" id="accountBtn" type="button">ログイン</button>
+        <button class="header-btn ghost" id="soundToggle" type="button">Sound: ON</button>
+      </div>
     </header>
 
     <main class="center">
@@ -554,11 +631,35 @@
         <span id="todayStudyText">今日 0m</span>
       </button>
 
+      <div class="sync-status" id="syncStatusText">ローカル保存モード</div>
+
       <label class="test-mode-row">
         <input type="checkbox" id="testModeToggle" />
         <span>テストモード（10秒 / 3秒 / 5秒）</span>
       </label>
     </footer>
+  </div>
+
+  <!-- Account Modal -->
+  <div class="modal-backdrop" id="accountModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">アカウントと同期</div>
+        <button class="modal-close" id="closeAccountBtn" type="button">閉じる</button>
+      </div>
+
+      <div class="account-card" id="accountStatusCard">
+        <div class="account-info-title" id="accountUserTitle">未ログイン（端末ローカル保存）</div>
+        <div class="account-info-sub" id="accountUserDesc">
+          Googleアカウントでログインすると、学習記録とサイクル状態をクラウドに保存し、別の端末からも記録・参照できます。
+        </div>
+        <button class="primary-action-btn" id="googleLoginBtn" type="button">Googleアカウントでログイン</button>
+        <button class="secondary-action-btn" id="syncNowBtn" type="button" style="display:none;">今すぐクラウドと同期</button>
+        <button class="secondary-action-btn" id="logoutBtn" type="button" style="display:none;">ログアウト</button>
+      </div>
+
+      <div class="account-info-sub" id="firebaseSetupNote"></div>
+    </div>
   </div>
 
   <!-- Activity & Evaluation Modal -->
@@ -617,6 +718,23 @@
 
   <script>
     (function () {
+      // Firebase Web App Config
+      // Replace placeholder values with your Firebase Console config to enable multi-device cloud sync.
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyDAA2dSY0WO_HpDywTuRy3EMw8ovDVKc7o",
+        authDomain: "pomodoro-7bd8e.firebaseapp.com",
+        projectId: "pomodoro-7bd8e",
+        storageBucket: "pomodoro-7bd8e.firebasestorage.app",
+        messagingSenderId: "368591111321",
+        appId: "1:368591111321:web:419b6b90030cd62629a408"
+      };
+
+      const isFirebaseConfigured =
+        FIREBASE_CONFIG.apiKey &&
+        !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
+        FIREBASE_CONFIG.projectId &&
+        !FIREBASE_CONFIG.projectId.startsWith("YOUR_");
+
       // 8-step sequence: 25, 5, 25, 5, 25, 5, 25, 20
       const SEQUENCE = [
         { type: 'work',  label: 'Focus',       minutes: 25, testSec: 10, workIndex: 1 },
@@ -634,6 +752,7 @@
 
       // DOM elements
       const cycleText = document.getElementById('cycleText');
+      const accountBtn = document.getElementById('accountBtn');
       const soundToggle = document.getElementById('soundToggle');
       const phaseLabel = document.getElementById('phaseLabel');
       const timerDisplay = document.getElementById('timerDisplay');
@@ -642,7 +761,17 @@
       const startPauseBtn = document.getElementById('startPauseBtn');
       const skipBtn = document.getElementById('skipBtn');
       const todayStudyText = document.getElementById('todayStudyText');
+      const syncStatusText = document.getElementById('syncStatusText');
       const testModeToggle = document.getElementById('testModeToggle');
+
+      const accountModal = document.getElementById('accountModal');
+      const closeAccountBtn = document.getElementById('closeAccountBtn');
+      const accountUserTitle = document.getElementById('accountUserTitle');
+      const accountUserDesc = document.getElementById('accountUserDesc');
+      const googleLoginBtn = document.getElementById('googleLoginBtn');
+      const syncNowBtn = document.getElementById('syncNowBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const firebaseSetupNote = document.getElementById('firebaseSetupNote');
 
       const openLogBtn = document.getElementById('openLogBtn');
       const logModal = document.getElementById('logModal');
@@ -682,13 +811,19 @@
         testMode: false
       };
 
-      // Study Logs: { "YYYY-MM-DD": { seconds: number, pomodoros: number } }
       let studyLogs = {};
       let demoLogs = null;
       let isDemoMode = false;
-      let currentPeriod = 'week'; // 'week' | 'month' | 'year'
+      let currentPeriod = 'week';
       let audioCtx = null;
       let tickInterval = null;
+
+      // Firebase runtime objects
+      let auth = null;
+      let db = null;
+      let currentUser = null;
+      let syncTimer = null;
+      let isApplyingRemote = false;
 
       function getDateKey(dateObj = new Date()) {
         const y = dateObj.getFullYear();
@@ -702,7 +837,23 @@
         return (isTest ? step.testSec : step.minutes * 60) * 1000;
       }
 
-      function loadAll() {
+      function setSyncStatus(label) {
+        syncStatusText.textContent = label;
+      }
+
+      function mergeLogs(baseLogs, incomingLogs) {
+        const merged = { ...baseLogs };
+        Object.entries(incomingLogs || {}).forEach(([dateKey, entry]) => {
+          const prev = merged[dateKey] || { seconds: 0, pomodoros: 0 };
+          merged[dateKey] = {
+            seconds: Math.max(prev.seconds || 0, entry.seconds || 0),
+            pomodoros: Math.max(prev.pomodoros || 0, entry.pomodoros || 0)
+          };
+        });
+        return merged;
+      }
+
+      function loadLocalAll() {
         try {
           const savedLogs = localStorage.getItem(LOG_KEY);
           if (savedLogs) studyLogs = JSON.parse(savedLogs);
@@ -717,7 +868,7 @@
               if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
                 const effectiveEnd = Math.min(now, state.endTime);
                 const elapsedSec = Math.max(0, (effectiveEnd - state.lastTickTime) / 1000);
-                addStudySeconds(elapsedSec);
+                addStudySeconds(elapsedSec, false);
               }
 
               if (now >= state.endTime) {
@@ -733,42 +884,174 @@
         }
       }
 
-      function saveState() {
+      function saveLocalState() {
         try {
           localStorage.setItem(STATE_KEY, JSON.stringify(state));
         } catch (e) {}
       }
 
-      function saveLogs() {
+      function saveLocalLogs() {
         try {
           localStorage.setItem(LOG_KEY, JSON.stringify(studyLogs));
         } catch (e) {}
       }
 
-      function addStudySeconds(sec) {
+      function scheduleCloudSync() {
+        if (!currentUser || !db || isApplyingRemote) return;
+        setSyncStatus('クラウド保存待機中...');
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          pushToCloud();
+        }, 1200);
+      }
+
+      async function pushToCloud() {
+        if (!currentUser || !db) return;
+        try {
+          setSyncStatus('クラウドに同期中...');
+          const userDocRef = db.collection('users').doc(currentUser.uid);
+          await userDocRef.set({
+            email: currentUser.email || '',
+            displayName: currentUser.displayName || '',
+            logs: studyLogs,
+            timerState: {
+              stepIndex: state.stepIndex,
+              cycleCount: state.cycleCount,
+              isRunning: state.isRunning,
+              remainingMs: state.remainingMs,
+              endTime: state.endTime,
+              soundOn: state.soundOn
+            },
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          setSyncStatus(`同期済み (${currentUser.email || 'アカウント'})`);
+        } catch (err) {
+          console.error(err);
+          setSyncStatus('同期エラー（ローカル保存中）');
+        }
+      }
+
+      async function pullAndMergeFromCloud() {
+        if (!currentUser || !db) return;
+        try {
+          setSyncStatus('クラウドから読み込み中...');
+          const userDocRef = db.collection('users').doc(currentUser.uid);
+          const snap = await userDocRef.get();
+          isApplyingRemote = true;
+
+          if (snap.exists) {
+            const data = snap.data() || {};
+            if (data.logs) {
+              studyLogs = mergeLogs(studyLogs, data.logs);
+              saveLocalLogs();
+            }
+            if (data.timerState && !state.isRunning) {
+              state.stepIndex = Number.isInteger(data.timerState.stepIndex) ? data.timerState.stepIndex : state.stepIndex;
+              state.cycleCount = Number.isInteger(data.timerState.cycleCount) ? data.timerState.cycleCount : state.cycleCount;
+              if (typeof data.timerState.remainingMs === 'number') {
+                state.remainingMs = data.timerState.remainingMs;
+              }
+              if (typeof data.timerState.soundOn === 'boolean') {
+                state.soundOn = data.timerState.soundOn;
+              }
+              saveLocalState();
+            }
+          }
+          isApplyingRemote = false;
+          await pushToCloud();
+          render();
+          if (logModal.classList.contains('open')) renderLogModal();
+        } catch (err) {
+          isApplyingRemote = false;
+          console.error(err);
+          setSyncStatus('読み込みエラー');
+        }
+      }
+
+      function initFirebase() {
+        if (!isFirebaseConfigured || typeof firebase === 'undefined') {
+          setSyncStatus('ローカル保存モード（Firebase未設定）');
+          firebaseSetupNote.textContent =
+            '※ 複数端末でのクラウド同期を使うには、index.html 内の FIREBASE_CONFIG に自分のFirebaseプロジェクト設定を入力してください。';
+          return;
+        }
+
+        firebaseSetupNote.textContent = '';
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        auth.onAuthStateChanged(async (user) => {
+          currentUser = user;
+          updateAccountUI();
+          if (user) {
+            await pullAndMergeFromCloud();
+          } else {
+            setSyncStatus('ローカル保存モード（未ログイン）');
+          }
+        });
+      }
+
+      function updateAccountUI() {
+        if (!isFirebaseConfigured) {
+          accountBtn.textContent = '同期設定';
+          accountUserTitle.textContent = 'Firebase未設定（ローカル保存）';
+          accountUserDesc.textContent =
+            'この端末のブラウザ内には記録できますが、別端末とログイン同期するにはFirebase設定が必要です。';
+          googleLoginBtn.style.display = 'none';
+          syncNowBtn.style.display = 'none';
+          logoutBtn.style.display = 'none';
+          return;
+        }
+
+        if (currentUser) {
+          const shortName = currentUser.displayName || currentUser.email || 'ログイン中';
+          accountBtn.textContent = shortName;
+          accountUserTitle.textContent = `ログイン中: ${shortName}`;
+          accountUserDesc.textContent =
+            '学習記録とサイクル状態がクラウドに保存されます。別端末から同じGoogleアカウントでログインすると参照・記録できます。';
+          googleLoginBtn.style.display = 'none';
+          syncNowBtn.style.display = 'block';
+          logoutBtn.style.display = 'block';
+        } else {
+          accountBtn.textContent = 'ログイン';
+          accountUserTitle.textContent = '未ログイン（端末ローカル保存）';
+          accountUserDesc.textContent =
+            'Googleアカウントでログインすると、どの端末からでも学習記録の追加やグラフ参照ができます。';
+          googleLoginBtn.style.display = 'block';
+          syncNowBtn.style.display = 'none';
+          logoutBtn.style.display = 'none';
+        }
+      }
+
+      function addStudySeconds(sec, triggerSync = true) {
         if (state.testMode || sec <= 0) return;
         const key = getDateKey();
         if (!studyLogs[key]) {
           studyLogs[key] = { seconds: 0, pomodoros: 0 };
         }
         studyLogs[key].seconds += sec;
-        saveLogs();
+        saveLocalLogs();
+        if (triggerSync) scheduleCloudSync();
       }
 
-      function incrementPomodoroCount() {
+      function incrementPomodoroCount(triggerSync = true) {
         if (state.testMode) return;
         const key = getDateKey();
         if (!studyLogs[key]) {
           studyLogs[key] = { seconds: 0, pomodoros: 0 };
         }
         studyLogs[key].pomodoros += 1;
-        saveLogs();
+        saveLocalLogs();
+        if (triggerSync) scheduleCloudSync();
       }
 
       function catchUpPhases(now) {
         let cursorTime = state.endTime;
         if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-          incrementPomodoroCount();
+          incrementPomodoroCount(false);
         }
 
         while (true) {
@@ -782,7 +1065,7 @@
 
           if (now < nextEnd) {
             if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-              addStudySeconds((now - cursorTime) / 1000);
+              addStudySeconds((now - cursorTime) / 1000, false);
             }
             state.endTime = nextEnd;
             state.remainingMs = nextEnd - now;
@@ -790,12 +1073,13 @@
             break;
           } else {
             if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-              addStudySeconds(dur / 1000);
-              incrementPomodoroCount();
+              addStudySeconds(dur / 1000, false);
+              incrementPomodoroCount(false);
             }
             cursorTime = nextEnd;
           }
         }
+        scheduleCloudSync();
       }
 
       // Acoustic wooden marimba / desk bell chime
@@ -914,7 +1198,7 @@
       function advanceToNextStep(autoContinue) {
         const finishedStep = SEQUENCE[state.stepIndex];
         if (finishedStep.type === 'work') {
-          incrementPomodoroCount();
+          incrementPomodoroCount(false);
         }
 
         state.stepIndex += 1;
@@ -939,7 +1223,8 @@
         }
 
         playAcousticChime(nextStep.type);
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
       }
 
@@ -949,7 +1234,7 @@
 
         if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
           const deltaSec = (now - state.lastTickTime) / 1000;
-          addStudySeconds(deltaSec);
+          addStudySeconds(deltaSec, false);
         }
         state.lastTickTime = now;
 
@@ -958,6 +1243,7 @@
           advanceToNextStep(true);
         } else {
           state.remainingMs = diff;
+          saveLocalState();
           render();
         }
       }
@@ -967,7 +1253,6 @@
         tickInterval = setInterval(tick, 250);
       }
 
-      // Generate sample logs for previewing 1W/1M/1Y graphs
       function getActiveLogs() {
         if (!isDemoMode) return studyLogs;
         if (!demoLogs) {
@@ -975,7 +1260,6 @@
           for (let i = 0; i < 365; i++) {
             const d = new Date();
             d.setDate(d.getDate() - i);
-            // Simulate realistic study pattern (active ~75% of days, 1 to 6 pomodoros)
             const seed = (i * 17 + d.getDay() * 13) % 10;
             if (seed > 2 || i < 4) {
               const pomos = (seed % 5) + 1;
@@ -1009,7 +1293,7 @@
         return streak;
       }
 
-      function evaluateActivity(period, totalSec, activeDays, totalUnits, streak) {
+      function evaluateActivity(period, totalSec, activeDays, streak) {
         const totalHours = totalSec / 3600;
         const avgDailyMin = activeDays > 0 ? (totalSec / 60) / activeDays : 0;
 
@@ -1059,7 +1343,6 @@
           }
         }
 
-        // year
         if (totalHours >= 400) {
           return {
             rank: '評価: S · 年間マスターペース',
@@ -1078,7 +1361,6 @@
         }
       }
 
-      // Activity Modal Rendering
       function renderLogModal() {
         const logs = getActiveLogs();
         const streak = calculateStreak(logs);
@@ -1125,7 +1407,7 @@
           statVal2.textContent = formatDurationShort(totalSec / 7);
           statVal3.textContent = formatDurationShort(peakSec);
 
-          const evaluation = evaluateActivity('week', totalSec, activeDays, 7, streak);
+          const evaluation = evaluateActivity('week', totalSec, activeDays, streak);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
 
@@ -1164,7 +1446,7 @@
           statVal2.textContent = formatDurationShort(totalSec / 30);
           statVal3.textContent = `${activeDays}日`;
 
-          const evaluation = evaluateActivity('month', totalSec, activeDays, 30, streak);
+          const evaluation = evaluateActivity('month', totalSec, activeDays, streak);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
 
@@ -1218,12 +1500,11 @@
           statVal2.textContent = formatDurationShort(totalSec / 12);
           statVal3.textContent = formatDurationShort(peakSec);
 
-          const evaluation = evaluateActivity('year', totalSec, activeDays, 12, streak);
+          const evaluation = evaluateActivity('year', totalSec, activeDays, streak);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
         }
 
-        // Render Bar Chart
         const defaultScale = currentPeriod === 'year' ? 600 : 60;
         const maxVal = Math.max(defaultScale, ...bars.map((b) => b.value));
         chartMax.textContent = `上限目安 ${formatDurationShort(maxVal * 60)}`;
@@ -1261,13 +1542,47 @@
         });
       }
 
-      // Event Listeners
+      // Account & Sync Event Listeners
+      accountBtn.addEventListener('click', () => {
+        updateAccountUI();
+        accountModal.classList.add('open');
+      });
+
+      closeAccountBtn.addEventListener('click', () => {
+        accountModal.classList.remove('open');
+      });
+
+      accountModal.addEventListener('click', (e) => {
+        if (e.target === accountModal) accountModal.classList.remove('open');
+      });
+
+      googleLoginBtn.addEventListener('click', async () => {
+        if (!auth) return;
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await auth.signInWithPopup(provider);
+        } catch (err) {
+          console.error(err);
+          alert('ログインに失敗しました。Firebaseの認証設定や承認済みドメインを確認してください。');
+        }
+      });
+
+      syncNowBtn.addEventListener('click', async () => {
+        await pullAndMergeFromCloud();
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        if (!auth) return;
+        await auth.signOut();
+      });
+
+      // Timer & Log Event Listeners
       startPauseBtn.addEventListener('click', () => {
         initAudio();
         const now = Date.now();
         if (state.isRunning) {
           if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
-            addStudySeconds((now - state.lastTickTime) / 1000);
+            addStudySeconds((now - state.lastTickTime) / 1000, false);
           }
           state.remainingMs = Math.max(0, state.endTime - now);
           state.isRunning = false;
@@ -1278,7 +1593,8 @@
           state.endTime = now + state.remainingMs;
           state.lastTickTime = now;
         }
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
       });
 
@@ -1287,7 +1603,8 @@
         state.endTime = null;
         state.lastTickTime = null;
         state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
       });
 
@@ -1309,7 +1626,8 @@
           state.endTime = null;
           state.lastTickTime = null;
         }
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
       });
 
@@ -1319,7 +1637,8 @@
           initAudio();
           playAcousticChime('work');
         }
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
       });
 
@@ -1329,7 +1648,7 @@
         state.endTime = null;
         state.lastTickTime = null;
         state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
-        saveState();
+        saveLocalState();
         render();
       });
 
@@ -1364,7 +1683,8 @@
 
       resetCycleBtn.addEventListener('click', () => {
         state.cycleCount = 1;
-        saveState();
+        saveLocalState();
+        scheduleCloudSync();
         render();
         logModal.classList.remove('open');
       });
@@ -1376,8 +1696,10 @@
       });
 
       // Boot
-      loadAll();
+      loadLocalAll();
       render();
+      updateAccountUI();
+      initFirebase();
       startLoop();
     })();
   </script>

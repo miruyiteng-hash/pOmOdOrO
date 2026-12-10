@@ -19,6 +19,7 @@
       --accent-work: #1f1f1d;
       --accent-break: #5b6e5d;
       --accent-long: #4d6273;
+      --accent-alarm: #a84a3a;
       --btn-bg: #1f1f1d;
       --btn-text: #f7f6f2;
     }
@@ -35,6 +36,7 @@
         --accent-work: #eceae4;
         --accent-break: #8da890;
         --accent-long: #849eb3;
+        --accent-alarm: #d47a6a;
         --btn-bg: #eceae4;
         --btn-text: #181817;
       }
@@ -138,6 +140,16 @@
       color: var(--accent-long);
     }
 
+    .phase-label.alarming {
+      color: var(--accent-alarm);
+      animation: pulseText 1s ease-in-out infinite;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
     .timer-display {
       font-size: clamp(72px, 21vw, 96px);
       font-weight: 300;
@@ -145,6 +157,11 @@
       letter-spacing: -0.02em;
       line-height: 1;
       margin-bottom: 28px;
+      transition: color 0.25s ease;
+    }
+
+    .timer-display.alarming {
+      color: var(--accent-alarm);
     }
 
     /* 8-step Minimal Dots */
@@ -201,7 +218,12 @@
       transition: color 0.15s, opacity 0.15s;
     }
 
-    .btn-sub:active {
+    .btn-sub:disabled {
+      opacity: 0.25;
+      cursor: default;
+    }
+
+    .btn-sub:active:not(:disabled) {
       opacity: 0.4;
     }
 
@@ -210,13 +232,21 @@
       color: var(--btn-text);
       border: none;
       border-radius: 999px;
-      width: 128px;
+      min-width: 128px;
+      padding: 0 22px;
       height: 48px;
       font-size: 15px;
       font-weight: 500;
       letter-spacing: 0.06em;
       cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.2s ease;
+    }
+
+    .btn-main.alarm-stop {
+      background-color: var(--accent-alarm);
+      color: #ffffff;
+      font-size: 14px;
+      letter-spacing: 0.04em;
     }
 
     .btn-main:active {
@@ -609,7 +639,7 @@
       <div id="cycleText">Cycle 1 · 1 / 4</div>
       <div class="header-right">
         <button class="header-btn" id="accountBtn" type="button">ログイン</button>
-        <button class="header-btn ghost" id="soundToggle" type="button">Sound: ON</button>
+        <button class="header-btn ghost" id="soundToggle" type="button">Alarm: ON</button>
       </div>
     </header>
 
@@ -718,18 +748,15 @@
 
   <script>
     (function () {
-      // Firebase Web App Config
-      // Replace placeholder values with your Firebase Console config to enable multi-device cloud sync.
-      const FIREBASE_CONFIG = {
-        apiKey: "AIzaSyDAA2dSY0WO_HpDywTuRy3EMw8ovDVKc7o",
-        authDomain: "pomodoro-7bd8e.firebaseapp.com",
-        projectId: "pomodoro-7bd8e",
-        storageBucket: "pomodoro-7bd8e.firebasestorage.app",
-        messagingSenderId: "368591111321",
-        appId: "1:368591111321:web:419b6b90030cd62629a408",
-        measurementId: "G-TZDQ570RPT"
-      };
-
+     const firebaseConfig = {
+       apiKey: "AIzaSyDAA2dSY0WO_HpDywTuRy3EMw8ovDVKc7o",
+       authDomain: "pomodoro-7bd8e.firebaseapp.com",
+       projectId: "pomodoro-7bd8e",
+       storageBucket: "pomodoro-7bd8e.firebasestorage.app",
+       messagingSenderId: "368591111321",
+       appId: "1:368591111321:web:419b6b90030cd62629a408",
+       measurementId: "G-TZDQ570RPT"
+     };
       const isFirebaseConfigured =
         FIREBASE_CONFIG.apiKey &&
         !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
@@ -801,10 +828,12 @@
       const resetCycleBtn = document.getElementById('resetCycleBtn');
 
       // State
+      // isAlarming: true when countdown reached 0 and waiting for user button press
       let state = {
         stepIndex: 0,
         cycleCount: 1,
         isRunning: false,
+        isAlarming: false,
         remainingMs: 25 * 60 * 1000,
         endTime: null,
         lastTickTime: null,
@@ -818,6 +847,7 @@
       let currentPeriod = 'week';
       let audioCtx = null;
       let tickInterval = null;
+      let alarmLoopTimer = null;
 
       // Firebase runtime objects
       let auth = null;
@@ -873,11 +903,17 @@
               }
 
               if (now >= state.endTime) {
-                catchUpPhases(now);
+                // Trigger alarm and wait for user button press (do not auto-advance)
+                triggerAlarmAtCompletion();
               } else {
                 state.remainingMs = state.endTime - now;
                 state.lastTickTime = now;
               }
+            } else if (state.isAlarming) {
+              state.isRunning = false;
+              state.remainingMs = 0;
+              state.endTime = null;
+              state.lastTickTime = null;
             }
           }
         } catch (e) {
@@ -919,6 +955,7 @@
               stepIndex: state.stepIndex,
               cycleCount: state.cycleCount,
               isRunning: state.isRunning,
+              isAlarming: state.isAlarming,
               remainingMs: state.remainingMs,
               endTime: state.endTime,
               soundOn: state.soundOn
@@ -946,7 +983,7 @@
               studyLogs = mergeLogs(studyLogs, data.logs);
               saveLocalLogs();
             }
-            if (data.timerState && !state.isRunning) {
+            if (data.timerState && !state.isRunning && !state.isAlarming) {
               state.stepIndex = Number.isInteger(data.timerState.stepIndex) ? data.timerState.stepIndex : state.stepIndex;
               state.cycleCount = Number.isInteger(data.timerState.cycleCount) ? data.timerState.cycleCount : state.cycleCount;
               if (typeof data.timerState.remainingMs === 'number') {
@@ -1049,41 +1086,7 @@
         if (triggerSync) scheduleCloudSync();
       }
 
-      function catchUpPhases(now) {
-        let cursorTime = state.endTime;
-        if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-          incrementPomodoroCount(false);
-        }
-
-        while (true) {
-          state.stepIndex += 1;
-          if (state.stepIndex >= SEQUENCE.length) {
-            state.stepIndex = 0;
-            state.cycleCount += 1;
-          }
-          const dur = getStepDurationMs(state.stepIndex, state.testMode);
-          const nextEnd = cursorTime + dur;
-
-          if (now < nextEnd) {
-            if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-              addStudySeconds((now - cursorTime) / 1000, false);
-            }
-            state.endTime = nextEnd;
-            state.remainingMs = nextEnd - now;
-            state.lastTickTime = now;
-            break;
-          } else {
-            if (!state.testMode && SEQUENCE[state.stepIndex].type === 'work') {
-              addStudySeconds(dur / 1000, false);
-              incrementPomodoroCount(false);
-            }
-            cursorTime = nextEnd;
-          }
-        }
-        scheduleCloudSync();
-      }
-
-      // Acoustic wooden marimba / desk bell chime
+      // Acoustic wooden marimba / desk bell chime + vibration
       function initAudio() {
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -1094,18 +1097,36 @@
         }
       }
 
-      function playAcousticChime(nextType) {
+      function triggerVibration(pattern = [220, 120, 220]) {
+        if (!state.soundOn) return;
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(pattern);
+          } catch (e) {}
+        }
+      }
+
+      function stopVibration() {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(0);
+          } catch (e) {}
+        }
+      }
+
+      function playAlarmPulse(stepType) {
         if (!state.soundOn) return;
         initAudio();
-        if (!audioCtx) return;
+        triggerVibration([240, 120, 240]);
 
+        if (!audioCtx) return;
         const now = audioCtx.currentTime;
         const patterns = {
           work:  [523.25, 783.99],
           short: [659.25, 523.25],
           long:  [783.99, 659.25, 523.25]
         };
-        const notes = patterns[nextType] || [523.25];
+        const notes = patterns[stepType] || [523.25, 783.99];
 
         notes.forEach((freq, idx) => {
           const start = now + idx * 0.22;
@@ -1145,6 +1166,66 @@
         });
       }
 
+      function startAlarmLoop() {
+        stopAlarmLoop();
+        const currentType = SEQUENCE[state.stepIndex].type;
+        playAlarmPulse(currentType);
+        alarmLoopTimer = setInterval(() => {
+          if (!state.isAlarming || !state.soundOn) {
+            stopAlarmLoop();
+            return;
+          }
+          playAlarmPulse(currentType);
+        }, 2200);
+      }
+
+      function stopAlarmLoop() {
+        if (alarmLoopTimer) {
+          clearInterval(alarmLoopTimer);
+          alarmLoopTimer = null;
+        }
+        stopVibration();
+      }
+
+      // When countdown reaches 0, stop ticking and enter alarm hold state
+      function triggerAlarmAtCompletion() {
+        const finishedStep = SEQUENCE[state.stepIndex];
+        if (finishedStep.type === 'work') {
+          incrementPomodoroCount(false);
+        }
+
+        state.isRunning = false;
+        state.isAlarming = true;
+        state.remainingMs = 0;
+        state.endTime = null;
+        state.lastTickTime = null;
+
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+        startAlarmLoop();
+      }
+
+      // User presses button to stop alarm and advance to next step (paused until started)
+      function stopAlarmAndAdvanceStep() {
+        stopAlarmLoop();
+        state.isAlarming = false;
+        state.isRunning = false;
+        state.endTime = null;
+        state.lastTickTime = null;
+
+        state.stepIndex += 1;
+        if (state.stepIndex >= SEQUENCE.length) {
+          state.stepIndex = 0;
+          state.cycleCount += 1;
+        }
+
+        state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
+        saveLocalState();
+        scheduleCloudSync();
+        render();
+      }
+
       function formatTimer(ms) {
         const totalSec = Math.max(0, Math.ceil(ms / 1000));
         const m = Math.floor(totalSec / 60);
@@ -1176,18 +1257,36 @@
       function render() {
         const currentStep = SEQUENCE[state.stepIndex];
         cycleText.textContent = `Cycle ${state.cycleCount} · ${currentStep.workIndex} / 4`;
-        soundToggle.textContent = state.soundOn ? 'Sound: ON' : 'Sound: OFF';
+        soundToggle.textContent = state.soundOn ? 'Alarm: ON' : 'Alarm: OFF';
 
-        phaseLabel.textContent = currentStep.label;
+        phaseLabel.textContent = state.isAlarming ? `${currentStep.label} · 完了` : currentStep.label;
         phaseLabel.className = 'phase-label';
-        if (currentStep.type === 'short') phaseLabel.classList.add('break');
-        if (currentStep.type === 'long') phaseLabel.classList.add('long-break');
+        if (state.isAlarming) {
+          phaseLabel.classList.add('alarming');
+        } else {
+          if (currentStep.type === 'short') phaseLabel.classList.add('break');
+          if (currentStep.type === 'long') phaseLabel.classList.add('long-break');
+        }
 
         const formattedTime = formatTimer(state.remainingMs);
         timerDisplay.textContent = formattedTime;
-        document.title = `${formattedTime} · ${currentStep.label}`;
+        timerDisplay.className = 'timer-display' + (state.isAlarming ? ' alarming' : '');
+        document.title = state.isAlarming
+          ? `完了! · ${currentStep.label}`
+          : `${formattedTime} · ${currentStep.label}`;
 
-        startPauseBtn.textContent = state.isRunning ? '一時停止' : '開始';
+        if (state.isAlarming) {
+          startPauseBtn.textContent = '止めて次へ';
+          startPauseBtn.classList.add('alarm-stop');
+          resetStepBtn.disabled = true;
+          skipBtn.disabled = true;
+        } else {
+          startPauseBtn.textContent = state.isRunning ? '一時停止' : '開始';
+          startPauseBtn.classList.remove('alarm-stop');
+          resetStepBtn.disabled = false;
+          skipBtn.disabled = false;
+        }
+
         testModeToggle.checked = state.testMode;
 
         const todayData = studyLogs[getDateKey()] || { seconds: 0, pomodoros: 0 };
@@ -1196,41 +1295,8 @@
         renderDots();
       }
 
-      function advanceToNextStep(autoContinue) {
-        const finishedStep = SEQUENCE[state.stepIndex];
-        if (finishedStep.type === 'work') {
-          incrementPomodoroCount(false);
-        }
-
-        state.stepIndex += 1;
-        if (state.stepIndex >= SEQUENCE.length) {
-          state.stepIndex = 0;
-          state.cycleCount += 1;
-        }
-
-        const nextStep = SEQUENCE[state.stepIndex];
-        const nextDuration = getStepDurationMs(state.stepIndex, state.testMode);
-        state.remainingMs = nextDuration;
-
-        if (autoContinue) {
-          const now = Date.now();
-          state.endTime = now + nextDuration;
-          state.lastTickTime = now;
-          state.isRunning = true;
-        } else {
-          state.endTime = null;
-          state.lastTickTime = null;
-          state.isRunning = false;
-        }
-
-        playAcousticChime(nextStep.type);
-        saveLocalState();
-        scheduleCloudSync();
-        render();
-      }
-
       function tick() {
-        if (!state.isRunning) return;
+        if (!state.isRunning || state.isAlarming) return;
         const now = Date.now();
 
         if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
@@ -1241,7 +1307,7 @@
 
         const diff = state.endTime - now;
         if (diff <= 0) {
-          advanceToNextStep(true);
+          triggerAlarmAtCompletion();
         } else {
           state.remainingMs = diff;
           saveLocalState();
@@ -1294,7 +1360,7 @@
         return streak;
       }
 
-      function evaluateActivity(period, totalSec, activeDays, streak) {
+      function evaluateActivity(period, totalSec, activeDays) {
         const totalHours = totalSec / 3600;
         const avgDailyMin = activeDays > 0 ? (totalSec / 60) / activeDays : 0;
 
@@ -1408,7 +1474,7 @@
           statVal2.textContent = formatDurationShort(totalSec / 7);
           statVal3.textContent = formatDurationShort(peakSec);
 
-          const evaluation = evaluateActivity('week', totalSec, activeDays, streak);
+          const evaluation = evaluateActivity('week', totalSec, activeDays);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
 
@@ -1447,7 +1513,7 @@
           statVal2.textContent = formatDurationShort(totalSec / 30);
           statVal3.textContent = `${activeDays}日`;
 
-          const evaluation = evaluateActivity('month', totalSec, activeDays, streak);
+          const evaluation = evaluateActivity('month', totalSec, activeDays);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
 
@@ -1501,7 +1567,7 @@
           statVal2.textContent = formatDurationShort(totalSec / 12);
           statVal3.textContent = formatDurationShort(peakSec);
 
-          const evaluation = evaluateActivity('year', totalSec, activeDays, streak);
+          const evaluation = evaluateActivity('year', totalSec, activeDays);
           evalRank.textContent = evaluation.rank;
           evalDesc.textContent = evaluation.desc;
         }
@@ -1577,9 +1643,15 @@
         await auth.signOut();
       });
 
-      // Timer & Log Event Listeners
+      // Timer & Alarm Event Listeners
       startPauseBtn.addEventListener('click', () => {
         initAudio();
+
+        if (state.isAlarming) {
+          stopAlarmAndAdvanceStep();
+          return;
+        }
+
         const now = Date.now();
         if (state.isRunning) {
           if (SEQUENCE[state.stepIndex].type === 'work' && state.lastTickTime) {
@@ -1600,6 +1672,7 @@
       });
 
       resetStepBtn.addEventListener('click', () => {
+        if (state.isAlarming) return;
         state.isRunning = false;
         state.endTime = null;
         state.lastTickTime = null;
@@ -1610,6 +1683,7 @@
       });
 
       skipBtn.addEventListener('click', () => {
+        if (state.isAlarming) return;
         initAudio();
         const wasRunning = state.isRunning;
         state.stepIndex += 1;
@@ -1636,7 +1710,9 @@
         state.soundOn = !state.soundOn;
         if (state.soundOn) {
           initAudio();
-          playAcousticChime('work');
+          playAlarmPulse('work');
+        } else {
+          stopVibration();
         }
         saveLocalState();
         scheduleCloudSync();
@@ -1644,8 +1720,10 @@
       });
 
       testModeToggle.addEventListener('change', (e) => {
+        stopAlarmLoop();
         state.testMode = e.target.checked;
         state.isRunning = false;
+        state.isAlarming = false;
         state.endTime = null;
         state.lastTickTime = null;
         state.remainingMs = getStepDurationMs(state.stepIndex, state.testMode);
@@ -1702,6 +1780,9 @@
       updateAccountUI();
       initFirebase();
       startLoop();
+      if (state.isAlarming) {
+        startAlarmLoop();
+      }
     })();
   </script>
 </body>
